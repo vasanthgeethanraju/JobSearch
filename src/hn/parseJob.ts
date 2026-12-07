@@ -1,4 +1,5 @@
 import type { HNJob } from './types'
+import { extractLocation, extractSalary, extractTech } from './extract'
 
 export interface AlgoliaComment {
   id: number
@@ -7,7 +8,8 @@ export interface AlgoliaComment {
   text: string | null
 }
 
-const ROLE_WORDS = /engineer|developer|designer|scientist|manager|architect|lead|head of|director|analyst|researcher|sre|devops|intern|recruiter|specialist|founding|cto|vp\b/i
+// Short words need \b so "Contractor" isn't a CTO and "international" isn't an intern
+const ROLE_WORDS = /engineer|developer|designer|scientist|manager|architect|\blead\b|head of|director|analyst|researcher|\bsre\b|devops|\bintern(s|ship)?\b|recruiter|specialist|founding|\bcto\b|\bvp\b/i
 const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}/gi
 
 // "jobs [at] acme [dot] com", "jobs (at) acme.com", "jobs at acme dot com" -> "jobs@acme.com"
@@ -43,6 +45,24 @@ function pickCareerLink(links: string[], header: string): string | null {
     (headerDomain ? `https://${headerDomain.toLowerCase()}` : null)
 }
 
+// "*Acme Is Hiring*" / "Acme (https://acme.com)" / "https://acme.com/" -> "Acme" / "Acme" / "acme.com"
+function cleanCompany(raw: string): string {
+  const name = raw
+    .replace(/\(\s*https?:\/\/[^)]*\)/gi, '')
+    .replace(/^[*\s]+|[*\s]+$/g, '')
+    .replace(/\s+(is|are) hiring\b.*$/i, '')
+    .trim()
+  const url = name.match(/^(?:https?:\/\/)?(?:www\.)?([a-z0-9-]+(?:\.[a-z0-9-]+)+)\/?$/i)
+  return url ? url[1] : name
+}
+
+// Most headers start with the company, but some lead with the role: "Full Stack Engineer | Ajax | …"
+function companyIndex(parts: string[]): number {
+  const leadsWithRole = ROLE_WORDS.test(parts[0]) && !/\b(is|are) hiring\b/i.test(parts[0])
+  const secondIsCompany = parts.length > 1 && !ROLE_WORDS.test(parts[1]) && !/remote|onsite|on-site|hybrid|hiring/i.test(parts[1])
+  return leadsWithRole && secondIsCompany ? 1 : 0
+}
+
 // People sometimes post the "Who wants to be hired?" template here by mistake
 function isCandidatePost(header: string, text: string): boolean {
   return /^location\s*:/i.test(header) || /willing to relocate\s*:/i.test(text)
@@ -56,7 +76,12 @@ export function parseJob(comment: AlgoliaComment): HNJob | null {
   const text = doc.body.textContent?.trim() ?? ''
   const header = text.split('\n')[0].trim()
   if (isCandidatePost(header, text)) return null
-  const headerParts = header.split('|').map(p => p.trim()).filter(Boolean)
+  // Most posts separate header fields with "|"; a few use " -- " or " — " instead
+  const separator = header.includes('|') ? '|' : /\s+(?:--|—|–)\s+/
+  const headerParts = header.split(separator).map(p => p.trim()).filter(Boolean)
+  const companyAt = companyIndex(headerParts)
+  const otherParts = headerParts.filter((_, i) => i !== companyAt)
+  const roles = otherParts.filter(p => ROLE_WORDS.test(p) && !/https?:\/\//.test(p))
 
   // HN truncates long link text, so read the real URL from href
   const hrefs = [...doc.querySelectorAll('a[href]')].map(a => a.getAttribute('href')!)
@@ -72,14 +97,17 @@ export function parseJob(comment: AlgoliaComment): HNJob | null {
     hnUrl: `https://news.ycombinator.com/item?id=${comment.id}`,
     header,
     headerParts,
-    company: headerParts[0] ?? '',
-    roles: headerParts.slice(1).filter(p => ROLE_WORDS.test(p)),
+    company: cleanCompany(headerParts[companyAt] ?? ''),
+    roles,
     remote: /\bremote\b/i.test(header),
     onsite: /\bon-?site\b|\bin[- ]office\b/i.test(header),
     hybrid: /\bhybrid\b/i.test(header),
     emails: [...new Set([...hrefEmails, ...extractEmails(text)])],
     links,
     careerLink: pickCareerLink(links, header),
+    location: extractLocation(otherParts, roles),
+    salary: extractSalary(text),
+    tech: extractTech(text),
     text,
   }
 }

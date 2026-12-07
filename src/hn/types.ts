@@ -19,5 +19,8 @@ export interface HNJob {
   emails: string[]
   links: string[]
   careerLink: string | null // best guess at the apply / careers page
+  location: string | null   // e.g. "San Francisco, CA (Hybrid)" — from the header
+  salary: string | null     // e.g. "$160K – $200K"
+  tech: string[]            // known technologies, in the order the post mentions them
   text: string            // full post as plain text
 }
