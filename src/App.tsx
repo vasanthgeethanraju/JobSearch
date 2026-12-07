@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { APP_NAME } from './sift/brand.ts'
 import CreatableSelect from 'react-select/creatable'
 import { LOCATIONS } from './locations.ts'
 import type { LocationOption } from './locations.ts'
@@ -66,6 +67,10 @@ function App() {
 
   return (
     <div className="relative min-h-screen bg-white dark:bg-black text-black dark:text-white flex flex-col items-center pt-20 px-4 transition-colors">
+
+      <a href="/" className="absolute top-6 left-6 text-sm text-gray-400 hover:text-black dark:hover:text-white">
+        ← {APP_NAME}
+      </a>
 
       {/* Theme Toggle */}
       <div className="absolute top-6 right-6 flex gap-2">

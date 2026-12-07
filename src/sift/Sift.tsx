@@ -1,0 +1,279 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { CheckCheck, Inbox } from 'lucide-react'
+import { fetchHiringThreads, fetchThreadJobs } from '../hn/hnApi'
+import { DEFAULT_FILTERS, filterJobs, matchesView, sortJobs } from '../hn/filters'
+import type { Filters, JobStatus, StatusView } from '../hn/filters'
+import { useStoredState } from '../hn/useStoredState'
+import type { HNJob, HNThread } from '../hn/types'
+import { STATUS_KEY, initialStatuses, previousVisit } from './statuses'
+import type { StatusEntry } from './statuses'
+import Header from './Header'
+import Toolbar from './Toolbar'
+import JobGrid, { JobGridSkeleton } from './JobGrid'
+import Drawer from './Drawer'
+import JobDetail from './JobDetail'
+import { muted, surface } from './ui'
+import { monthLabel } from './format'
+
+const VIEWS: StatusView[] = ['New', 'Applied', 'All']
+
+const isTyping = (target: EventTarget | null) =>
+  target instanceof HTMLElement && (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable)
+
+function Sift() {
+  const [threads, setThreads] = useState<HNThread[]>([])
+  const [threadId, setThreadId] = useState<number | null>(null)
+  const [title, setTitle] = useState('')
+  const [jobs, setJobs] = useState<HNJob[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [search, setSearch] = useState('')
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const [selectedId, setSelectedId] = useState<number | null>(null) // highlighted card (click or j/k)
+  const [drawerOpen, setDrawerOpen] = useState(false)
+  const [copiedEmail, setCopiedEmail] = useState<string | null>(null)
+  const [filters, setFilters] = useStoredState<Filters>('hnFilters', DEFAULT_FILTERS)
+  const [statuses, setStatuses] = useStoredState<Record<number, StatusEntry>>(STATUS_KEY, initialStatuses())
+  const [prevVisit] = useState(previousVisit)
+  const searchRef = useRef<HTMLInputElement>(null)
+
+  // Only the most recent request may update the page — switching months quickly
+  // (or React running effects twice in dev) must not let an older response win
+  const latestRequest = useRef(0)
+
+  async function loadThread(id: number) {
+    const request = ++latestRequest.current
+    setLoading(true)
+    setError('')
+    try {
+      const result = await fetchThreadJobs(id)
+      if (request !== latestRequest.current) return
+      setTitle(result.title)
+      setJobs(result.jobs)
+      setThreadId(id)
+      setSelectedId(null)
+      setDrawerOpen(false)
+    } catch (e) {
+      if (request === latestRequest.current) setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      if (request === latestRequest.current) setLoading(false)
+    }
+  }
+
+  // On open, find the latest "Who is hiring?" thread and load it
+  useEffect(() => {
+    let cancelled = false
+    fetchHiringThreads()
+      .then(found => {
+        if (cancelled) return
+        setThreads(found)
+        if (found.length > 0) loadThread(found[0].id)
+        else setLoading(false)
+      })
+      .catch(e => {
+        if (cancelled) return
+        setError(e instanceof Error ? e.message : String(e))
+        setLoading(false)
+      })
+    return () => { cancelled = true }
+  }, [])
+
+  const updateFilters = useCallback((patch: Partial<Filters>) => setFilters(prev => ({ ...prev, ...patch })), [setFilters])
+
+  const matching = filterJobs(jobs, filters, search)
+  const shown = sortJobs(matching, filters.sort).filter(job => matchesView(statuses[job.id]?.status, filters.view))
+  const viewCount = (view: StatusView) => matching.filter(job => matchesView(statuses[job.id]?.status, view)).length
+  const isNew = (job: HNJob) => !!prevVisit && job.postedAt > prevVisit && !statuses[job.id]
+  const newCount = matching.filter(isNew).length
+
+  const selected = shown.find(job => job.id === selectedId)
+  const selectedIndex = selected ? shown.indexOf(selected) : -1
+
+  // j/k with nothing selected starts at the first card
+  function move(step: number) {
+    const next = selected ? shown[Math.min(Math.max(selectedIndex + step, 0), shown.length - 1)] : shown[0]
+    if (next) setSelectedId(next.id)
+  }
+
+  function openJob(id: number) {
+    setSelectedId(id)
+    setDrawerOpen(true)
+  }
+
+  // Clicking the current status again clears it. If the job drops out of the current tab, select its neighbour.
+  function toggleStatus(job: HNJob, status: JobStatus) {
+    const current = statuses[job.id]?.status
+    const next = current === status ? undefined : status
+    if (job.id === selected?.id && !matchesView(next, filters.view)) {
+      const neighbour = shown[selectedIndex + 1] ?? shown[selectedIndex - 1]
+      setSelectedId(neighbour?.id ?? null)
+      if (!neighbour) setDrawerOpen(false)
+    }
+    setStatuses(prev => {
+      const updated = { ...prev }
+      if (next) updated[job.id] = { status: next, at: new Date().toISOString() }
+      else delete updated[job.id]
+      return updated
+    })
+  }
+
+  function markAllSeen() {
+    const now = new Date().toISOString()
+    setStatuses(prev => ({ ...prev, ...Object.fromEntries(shown.map(job => [job.id, { status: 'seen', at: now }])) }))
+  }
+
+  async function copyEmail(email: string) {
+    try {
+      await navigator.clipboard.writeText(email)
+      setCopiedEmail(email)
+      setTimeout(() => setCopiedEmail(current => (current === email ? null : current)), 1500)
+    } catch {
+      setError('Couldn’t copy — your browser blocked clipboard access')
+    }
+  }
+
+  // Keyboard shortcuts (ignored while typing in a field)
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target)) return
+      const actions: Record<string, () => void> = {
+        j: () => move(1),
+        ArrowDown: () => move(1),
+        k: () => move(-1),
+        ArrowUp: () => move(-1),
+        '/': () => searchRef.current?.focus(),
+        Escape: () => {
+          if (filtersOpen) setFiltersOpen(false)
+          else if (drawerOpen) setDrawerOpen(false)
+          else setSelectedId(null)
+        },
+        ...(selected && {
+          s: () => toggleStatus(selected, 'seen'),
+          a: () => toggleStatus(selected, 'applied'),
+          c: () => selected.emails[0] && copyEmail(selected.emails[0]),
+          o: () => selected.careerLink && window.open(selected.careerLink, '_blank', 'noreferrer'),
+        }),
+      }
+      const action = actions[e.key]
+      if (action) {
+        e.preventDefault()
+        action()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+
+  const month = title ? monthLabel(title) : ''
+  const headline = loading
+    ? 'Loading this month’s jobs…'
+    : newCount > 0
+      ? `${newCount} new job${newCount === 1 ? '' : 's'} since your last visit`
+      : `${matching.length} job${matching.length === 1 ? '' : 's'} match your filters`
+
+  const detail = selected && (
+    <JobDetail
+      job={selected}
+      status={statuses[selected.id]}
+      copiedEmail={copiedEmail}
+      onCopy={copyEmail}
+      onToggleSeen={() => toggleStatus(selected, 'seen')}
+      onToggleApplied={() => toggleStatus(selected, 'applied')}
+      onClose={() => setDrawerOpen(false)}
+    />
+  )
+
+  return (
+    <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100">
+      <Header />
+
+      <main className="mx-auto max-w-7xl px-4 py-6 sm:py-8 flex flex-col gap-5">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">{headline}</h1>
+          <p className={`mt-1 text-sm ${muted}`}>
+            {month ? `${month} · ` : ''}Hacker News “Who is hiring?”{jobs.length > 0 && ` · ${jobs.length} posts`}
+          </p>
+        </div>
+
+        <Toolbar
+          threads={threads}
+          threadId={threadId}
+          threadTitle={title}
+          onLoadThread={loadThread}
+          onError={setError}
+          search={search}
+          onSearch={setSearch}
+          searchRef={searchRef}
+          filters={filters}
+          onFilters={updateFilters}
+          onResetFilters={() => setFilters(prev => ({ ...DEFAULT_FILTERS, view: prev.view, sort: prev.sort }))}
+          filtersOpen={filtersOpen}
+          onFiltersOpen={setFiltersOpen}
+        />
+
+        {/* On error show only the message — the previous thread stays loaded and returns once it's cleared */}
+        {error ? (
+          <p className="rounded-lg border border-red-200 dark:border-red-500/30 bg-red-50 dark:bg-red-500/10 px-4 py-3 text-sm text-red-700 dark:text-red-300">
+            {error}
+          </p>
+        ) : (
+          <>
+            <div className="flex flex-wrap items-end justify-between gap-3 border-b border-zinc-200 dark:border-zinc-800">
+              <div className="flex gap-6">
+                {VIEWS.map(view => (
+                  <button
+                    key={view}
+                    onClick={() => updateFilters({ view })}
+                    className={`cursor-pointer -mb-px border-b-2 pb-2.5 text-sm font-medium transition-colors ${
+                      filters.view === view
+                        ? 'border-indigo-600 dark:border-indigo-400'
+                        : `border-transparent ${muted} hover:text-zinc-900 dark:hover:text-zinc-100`
+                    }`}
+                  >
+                    {view}
+                    <span className="ml-1.5 px-1.5 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-xs">{loading ? '–' : viewCount(view)}</span>
+                  </button>
+                ))}
+              </div>
+              <div className={`flex items-center gap-4 pb-2.5 text-xs ${muted}`}>
+                {!loading && <span>{matching.length} of {jobs.length} posts match</span>}
+                {filters.view === 'New' && shown.length > 0 && (
+                  <button onClick={markAllSeen} className="cursor-pointer flex items-center gap-1 hover:text-zinc-900 dark:hover:text-zinc-100">
+                    <CheckCheck size={14} /> Mark all {shown.length} seen
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {loading ? (
+              <JobGridSkeleton />
+            ) : shown.length === 0 ? (
+              <div className={`${surface} rounded-xl p-10 flex flex-col items-center gap-2 text-center`}>
+                <Inbox size={28} className={muted} />
+                <p className="font-medium">{filters.view === 'New' ? 'You’re all caught up' : 'Nothing here yet'}</p>
+                <p className={`text-sm ${muted}`}>
+                  {filters.view === 'New' ? 'New posts show up here as companies add them to the thread.' : 'Try another tab or loosen your filters.'}
+                </p>
+              </div>
+            ) : (
+              <JobGrid
+                jobs={shown}
+                selectedId={selected?.id}
+                isNew={isNew}
+                statusOf={job => statuses[job.id]?.status}
+                onOpen={openJob}
+                onToggleStatus={toggleStatus}
+              />
+            )}
+          </>
+        )}
+      </main>
+
+      <Drawer open={drawerOpen && !!selected} onClose={() => setDrawerOpen(false)}>
+        {detail}
+      </Drawer>
+    </div>
+  )
+}
+
+export default Sift
