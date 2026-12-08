@@ -5,9 +5,10 @@ import { DEFAULT_FILTERS, filterJobs, matchesView, sortJobs } from '../hn/filter
 import type { Filters, JobStatus, StatusView } from '../hn/filters'
 import { useStoredState } from '../hn/useStoredState'
 import type { HNJob, HNThread } from '../hn/types'
-import { STATUS_KEY, initialStatuses, previousVisit } from './statuses'
+import { STATUS_KEY, initialStatuses, previousVisit, snapshotOf } from './statuses'
 import type { StatusEntry } from './statuses'
 import Header from './Header'
+import Footer from './Footer'
 import Toolbar from './Toolbar'
 import JobGrid, { JobGridSkeleton } from './JobGrid'
 import Drawer from './Drawer'
@@ -78,6 +79,18 @@ function Sift() {
     return () => { cancelled = true }
   }, [])
 
+  const month = title ? monthLabel(title) : ''
+
+  // Applied jobs from before the tracker existed have no saved details yet — fill them in when their thread loads
+  useEffect(() => {
+    const missing = jobs.filter(job => statuses[job.id]?.status === 'applied' && !statuses[job.id].job)
+    if (missing.length === 0) return
+    setStatuses(prev => ({
+      ...prev,
+      ...Object.fromEntries(missing.map(job => [job.id, { ...prev[job.id], job: snapshotOf(job, month), stage: prev[job.id].stage ?? 'applied' }])),
+    }))
+  }, [jobs, statuses, month, setStatuses])
+
   const updateFilters = useCallback((patch: Partial<Filters>) => setFilters(prev => ({ ...prev, ...patch })), [setFilters])
 
   const matching = filterJobs(jobs, filters, search)
@@ -111,7 +124,9 @@ function Sift() {
     }
     setStatuses(prev => {
       const updated = { ...prev }
-      if (next) updated[job.id] = { status: next, at: new Date().toISOString() }
+      const at = new Date().toISOString()
+      if (next === 'applied') updated[job.id] = { status: next, at, job: snapshotOf(job, month), stage: 'applied' }
+      else if (next) updated[job.id] = { status: next, at }
       else delete updated[job.id]
       return updated
     })
@@ -164,7 +179,6 @@ function Sift() {
     return () => window.removeEventListener('keydown', onKey)
   })
 
-  const month = title ? monthLabel(title) : ''
   const headline = loading
     ? 'Loading this month’s jobs…'
     : newCount > 0
@@ -185,7 +199,7 @@ function Sift() {
 
   return (
     <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100">
-      <Header />
+      <Header active="jobs" appliedCount={Object.values(statuses).filter(s => s.status === 'applied').length} />
 
       <main className="mx-auto max-w-7xl px-4 py-6 sm:py-8 flex flex-col gap-5">
         <div>
@@ -268,6 +282,7 @@ function Sift() {
           </>
         )}
       </main>
+      <Footer />
 
       <Drawer open={drawerOpen && !!selected} onClose={() => setDrawerOpen(false)}>
         {detail}

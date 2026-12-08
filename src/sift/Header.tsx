@@ -7,7 +7,15 @@ import type { Theme } from './hooks'
 const NEXT_THEME: Record<Theme, Theme> = { light: 'dark', dark: 'system', system: 'light' }
 const THEME_ICON = { light: Sun, dark: Moon, system: Monitor }
 
-function Header() {
+const navClass = (isActive: boolean) =>
+  `px-3 py-1.5 rounded-md ${isActive ? 'bg-zinc-100 dark:bg-zinc-800 font-medium' : `${muted} hover:text-zinc-900 dark:hover:text-zinc-100`}`
+
+interface Props {
+  active: 'jobs' | 'tracker'
+  appliedCount: number
+}
+
+function Header({ active, appliedCount }: Props) {
   const [theme, setTheme] = useTheme()
   const ThemeIcon = THEME_ICON[theme]
 
@@ -22,7 +30,13 @@ function Header() {
         </a>
 
         <nav className="flex gap-1 text-sm">
-          <a href="/" className="px-3 py-1.5 rounded-md bg-zinc-100 dark:bg-zinc-800 font-medium">Jobs</a>
+          <a href="/" className={navClass(active === 'jobs')}>Jobs</a>
+          <a href="/tracker" className={`${navClass(active === 'tracker')} flex items-center gap-1.5`}>
+            Tracker
+            {appliedCount > 0 && (
+              <span className="grid place-items-center min-w-5 h-5 px-1 rounded-full bg-indigo-600 text-white text-xs">{appliedCount}</span>
+            )}
+          </a>
         </nav>
 
         <div className="ml-auto flex items-center gap-1">

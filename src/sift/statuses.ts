@@ -1,8 +1,44 @@
 import type { JobStatus } from '../hn/filters'
+import type { HNJob } from '../hn/types'
+import { roleLabel } from './format'
+
+// Where an application stands after you've sent it
+export type Stage = 'applied' | 'replied' | 'interviewing' | 'offer' | 'rejected'
+
+// Saved when you mark a job applied, so the tracker works without re-fetching HN (old threads drop off the month list)
+export interface JobSnapshot {
+  company: string
+  role: string
+  location: string | null
+  salary: string | null
+  email: string | null
+  careerLink: string | null
+  hnUrl: string
+  postedAt: string
+  month: string // e.g. "December 2026"
+}
 
 export interface StatusEntry {
   status: JobStatus
   at: string // when it was set (ISO) — empty for statuses carried over from before dates were tracked
+  // Applied jobs only:
+  job?: JobSnapshot
+  stage?: Stage
+  notes?: string
+}
+
+export function snapshotOf(job: HNJob, month: string): JobSnapshot {
+  return {
+    company: job.company,
+    role: job.roles.length > 1 ? job.roles.join(' · ') : roleLabel(job),
+    location: job.location,
+    salary: job.salary,
+    email: job.emails[0] ?? null,
+    careerLink: job.careerLink,
+    hnUrl: job.hnUrl,
+    postedAt: job.postedAt,
+    month,
+  }
 }
 
 export const STATUS_KEY = 'sift:statuses'
