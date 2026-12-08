@@ -11,7 +11,7 @@ import { Toggle, input, muted, secondaryButton, surface } from './ui'
 const STAGES: { id: Stage; label: string; dot: string }[] = [
   { id: 'applied', label: 'Applied', dot: 'bg-zinc-400' },
   { id: 'replied', label: 'Replied', dot: 'bg-sky-500' },
-  { id: 'interviewing', label: 'Interviewing', dot: 'bg-indigo-500' },
+  { id: 'interviewing', label: 'Interviewing', dot: 'bg-brand-accent' },
   { id: 'offer', label: 'Offer', dot: 'bg-emerald-500' },
   { id: 'rejected', label: 'Rejected', dot: 'bg-rose-500' },
 ]
@@ -216,7 +216,7 @@ function Tracker() {
             <p className="font-medium">No applications yet</p>
             <p className={`text-sm ${muted}`}>
               Mark a job as <span className="font-medium text-zinc-900 dark:text-zinc-100">Applied</span> on the{' '}
-              <a href="/" className="text-indigo-600 dark:text-indigo-400 hover:underline">Jobs page</a> and it shows up here.
+              <a href="/" className="text-brand-text hover:underline">Jobs page</a> and it shows up here.
             </p>
           </div>
         ) : (

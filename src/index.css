@@ -4,4 +4,25 @@
 @theme {
   --font-sans: 'Geist', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, monospace;
+
+  /* Brand color: the teal accent from vasanthgeethanraju.com (hsl 180 85% 42%, 52% in dark mode).
+     White text on it is too faint, so buttons use dark text, and small teal text in light
+     mode uses a deeper shade of the same hue. .dark below swaps the values. */
+  --color-brand: hsl(180 85% 42%);
+  --color-brand-hover: hsl(180 85% 37%);
+  --color-brand-fg: hsl(220 20% 10%);        /* text on brand backgrounds */
+  --color-brand-text: hsl(180 85% 26%);      /* brand-colored text and links */
+  --color-brand-soft: hsl(180 85% 95%);      /* tinted backgrounds */
+  --color-brand-line: hsl(180 55% 78%);      /* tinted borders */
+  --color-brand-accent: hsl(180 85% 42%);    /* "new" dot */
+}
+
+.dark {
+  --color-brand: hsl(180 85% 52%);
+  --color-brand-hover: hsl(180 85% 60%);
+  --color-brand-fg: hsl(220 20% 10%);
+  --color-brand-text: hsl(180 85% 52%);
+  --color-brand-soft: hsl(180 85% 52% / 0.12);
+  --color-brand-line: hsl(180 85% 52% / 0.35);
+  --color-brand-accent: hsl(180 85% 52%);
 }

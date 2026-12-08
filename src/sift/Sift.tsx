@@ -240,7 +240,7 @@ function Sift() {
                     onClick={() => updateFilters({ view })}
                     className={`cursor-pointer -mb-px border-b-2 pb-2.5 text-sm font-medium transition-colors ${
                       filters.view === view
-                        ? 'border-indigo-600 dark:border-indigo-400'
+                        ? 'border-brand'
                         : `border-transparent ${muted} hover:text-zinc-900 dark:hover:text-zinc-100`
                     }`}
                   >

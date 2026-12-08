@@ -126,12 +126,12 @@ function Toolbar(props: Props) {
       <div ref={filtersRef} className="relative">
         <button
           onClick={() => onFiltersOpen(!filtersOpen)}
-          className={`${secondaryButton} h-10 ${filtersOpen || filterCount > 0 ? 'border-indigo-500 text-indigo-600 dark:text-indigo-400' : ''}`}
+          className={`${secondaryButton} h-10 ${filtersOpen || filterCount > 0 ? 'border-brand text-brand-text' : ''}`}
         >
           <SlidersHorizontal size={16} />
           Filters
           {filterCount > 0 && (
-            <span className="grid place-items-center min-w-5 h-5 px-1 rounded-full bg-indigo-600 text-white text-xs">{filterCount}</span>
+            <span className="grid place-items-center min-w-5 h-5 px-1 rounded-full bg-brand text-brand-fg text-xs">{filterCount}</span>
           )}
         </button>
 

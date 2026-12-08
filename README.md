@@ -2,7 +2,7 @@
 
 **Hacker News “Who is hiring?”, sifted.** Every month, hundreds of companies post jobs as free-text comments in one HN thread. This app turns that thread into clean, filterable job cards — salary, location and tech stack pulled out of the text — so you can find the roles you can apply to by email, apply in one click, and track every application.
 
-**Live:** [job-search-ebon-omega.vercel.app](https://job-search-ebon-omega.vercel.app)
+**Live:** [jobs.vasanthgeethanraju.com](https://jobs.vasanthgeethanraju.com)
 
 ![Job cards for the December 2026 thread](docs/screenshots/jobs.png)
 

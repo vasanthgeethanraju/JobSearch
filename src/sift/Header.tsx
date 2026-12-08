@@ -23,7 +23,7 @@ function Header({ active, appliedCount }: Props) {
     <header className="sticky top-0 z-30 border-b border-zinc-200 dark:border-zinc-800 bg-white/80 dark:bg-zinc-950/80 backdrop-blur">
       <div className="mx-auto max-w-7xl h-14 px-4 flex items-center gap-4 sm:gap-8">
         <a href="/" aria-label={APP_NAME} className="shrink-0 flex items-center gap-2 font-semibold tracking-tight whitespace-nowrap">
-          <span className="grid place-items-center size-7 rounded-lg bg-indigo-600 text-white">
+          <span className="grid place-items-center size-7 rounded-lg bg-brand text-brand-fg">
             <ListFilter size={16} strokeWidth={2.5} />
           </span>
           {/* Phones show just the logo — the full name doesn't fit next to the nav */}
@@ -35,7 +35,7 @@ function Header({ active, appliedCount }: Props) {
           <a href="/tracker" className={`${navClass(active === 'tracker')} flex items-center gap-1.5`}>
             Tracker
             {appliedCount > 0 && (
-              <span className="grid place-items-center min-w-5 h-5 px-1 rounded-full bg-indigo-600 text-white text-xs">{appliedCount}</span>
+              <span className="grid place-items-center min-w-5 h-5 px-1 rounded-full bg-brand text-brand-fg text-xs">{appliedCount}</span>
             )}
           </a>
         </nav>

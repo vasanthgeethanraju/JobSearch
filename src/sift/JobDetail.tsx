@@ -8,8 +8,8 @@ import { gmailComposeUrl, hostname, roleLabel, shortDate } from './format'
 // Copy is the main action; Gmail opens a pre-filled compose window
 function EmailButton({ job, email, copied, onCopy }: { job: HNJob; email: string; copied: boolean; onCopy: () => void }) {
   return (
-    <div className="inline-flex rounded-lg overflow-hidden bg-indigo-600 text-white text-sm font-medium max-w-full">
-      <button onClick={onCopy} title="Copy email" className="cursor-pointer flex items-center gap-2 h-9 px-3 min-w-0 hover:bg-indigo-500 transition-colors">
+    <div className="inline-flex rounded-lg overflow-hidden bg-brand text-brand-fg text-sm font-medium max-w-full">
+      <button onClick={onCopy} title="Copy email" className="cursor-pointer flex items-center gap-2 h-9 px-3 min-w-0 hover:bg-brand-hover transition-colors">
         {copied ? <Check size={16} className="shrink-0" /> : <Copy size={16} className="shrink-0" />}
         <span className="truncate">{copied ? 'Copied!' : email}</span>
       </button>
@@ -18,7 +18,7 @@ function EmailButton({ job, email, copied, onCopy }: { job: HNJob; email: string
         target="_blank"
         rel="noreferrer"
         title="Open in Gmail"
-        className="flex items-center gap-1.5 h-9 px-3 border-l border-indigo-400/50 hover:bg-indigo-500 transition-colors shrink-0"
+        className="flex items-center gap-1.5 h-9 px-3 border-l border-brand-fg/25 hover:bg-brand-hover transition-colors shrink-0"
       >
         <Mail size={16} /> Gmail
       </a>
@@ -106,7 +106,7 @@ function JobDetail({ job, status, copiedEmail, onCopy, onToggleSeen, onToggleApp
               onClick={onToggleApplied}
               title={applied ? 'Undo applied' : 'Mark as applied'}
               className={applied
-                ? 'cursor-pointer inline-flex items-center gap-2 h-9 px-3 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-sm font-medium border border-indigo-200 dark:border-indigo-500/30'
+                ? 'cursor-pointer inline-flex items-center gap-2 h-9 px-3 rounded-lg bg-brand-soft text-brand-text text-sm font-medium border border-brand-line'
                 : secondaryButton}
             >
               <CircleCheck size={16} />
@@ -145,7 +145,7 @@ function JobDetail({ job, status, copiedEmail, onCopy, onToggleSeen, onToggleApp
           <section className="flex flex-col gap-1.5">
             <h3 className={`text-xs font-medium uppercase tracking-wide ${muted}`}>Links in this post</h3>
             {job.links.map(link => (
-              <a key={link} href={link} target="_blank" rel="noreferrer" className="text-sm text-indigo-600 dark:text-indigo-400 hover:underline truncate">
+              <a key={link} href={link} target="_blank" rel="noreferrer" className="text-sm text-brand-text hover:underline truncate">
                 {link.replace(/^https?:\/\/(www\.)?/, '')}
               </a>
             ))}
