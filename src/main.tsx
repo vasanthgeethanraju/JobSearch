@@ -7,7 +7,7 @@ import Tracker from './sift/Tracker.tsx'
 import { APP_NAME } from './sift/brand.ts'
 
 const path = window.location.pathname
-document.title = path.startsWith('/tracker') ? `Tracker · ${APP_NAME}` : APP_NAME
+document.title = path.startsWith('/tracker') ? `Tracker · ${APP_NAME}` : path.startsWith('/gjs') ? `Job boards · ${APP_NAME}` : APP_NAME
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

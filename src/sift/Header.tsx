@@ -22,11 +22,12 @@ function Header({ active, appliedCount }: Props) {
   return (
     <header className="sticky top-0 z-30 border-b border-zinc-200 dark:border-zinc-800 bg-white/80 dark:bg-zinc-950/80 backdrop-blur">
       <div className="mx-auto max-w-7xl h-14 px-4 flex items-center gap-4 sm:gap-8">
-        <a href="/" className="flex items-center gap-2 font-semibold tracking-tight">
+        <a href="/" aria-label={APP_NAME} className="shrink-0 flex items-center gap-2 font-semibold tracking-tight whitespace-nowrap">
           <span className="grid place-items-center size-7 rounded-lg bg-indigo-600 text-white">
             <ListFilter size={16} strokeWidth={2.5} />
           </span>
-          {APP_NAME}
+          {/* Phones show just the logo — the full name doesn't fit next to the nav */}
+          <span className="hidden sm:inline">{APP_NAME}</span>
         </a>
 
         <nav className="flex gap-1 text-sm">
