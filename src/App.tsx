@@ -46,9 +46,7 @@ function App() {
     } else if (theme === 'light') {
       root.classList.remove('dark')
     } else {
-      window.matchMedia('(prefers-color-scheme: dark)').matches
-        ? root.classList.add('dark')
-        : root.classList.remove('dark')
+      root.classList.toggle('dark', window.matchMedia('(prefers-color-scheme: dark)').matches)
     }
     localStorage.setItem('theme', theme)
   }, [theme])
