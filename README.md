@@ -1,8 +1,14 @@
 # Geethan's Job Search
 
+[![CI](https://github.com/vasanthgeethanraju/JobSearch/actions/workflows/ci.yml/badge.svg)](https://github.com/vasanthgeethanraju/JobSearch/actions/workflows/ci.yml)
+
 **Hacker News “Who is hiring?”, sifted.** Every month, hundreds of companies post jobs as free-text comments in one HN thread. This app turns that thread into clean, filterable job cards — salary, location and tech stack pulled out of the text — so you can find the roles you can apply to by email, apply in one click, and track every application.
 
-**Live:** [jobs.vasanthgeethanraju.com](https://jobs.vasanthgeethanraju.com)
+**[Live app](https://jobs.vasanthgeethanraju.com)** · **[Source](https://github.com/vasanthgeethanraju/JobSearch)**
+
+| 189 job posts | 75 apply by email | 97–100% correct |
+|---|---|---|
+| in the December 2026 thread | 40% of posts, 12 with the address disguised | per field, on 33 hand-checked posts ([how it's measured](#how-accurate-is-it)) |
 
 ![Job cards for the December 2026 thread](docs/screenshots/jobs.png)
 
@@ -54,24 +60,47 @@ flowchart LR
 
 ## Turning free text into data
 
-HN posts have no schema — the first line is usually `Company | Role | Location | Remote`, but not always. Results on the December 2026 thread:
+HN posts have no schema — the first line is usually `Company | Role | Location | Remote`, but not always.
+
+**Coverage** — how often each field is found, across all 189 job posts in the December 2026 thread. This says something came back, not that it's right; accuracy is [below](#how-accurate-is-it).
 
 | Field | Found in | Notes |
 |---|---|---|
-| Apply-by-email address | 71 of 185 posts (38%) | 11 of those disguise the address (`[at]`, `(at)`, `at … dot …`) |
-| Location | 163 (88%) | from the header, skipping taglines, salaries and job types |
-| Careers / apply link | 160 (86%) | prefers job-board links (Ashby, Greenhouse, Lever, `/careers`) over the homepage |
-| Tech stack | 101 (55%) | ~30 technologies, shown in the order the post mentions them |
-| Salary range | 44 (24%) | `$162,000 - $216,000`, `$180k–$225k`, `€100–140k` → `$162K – $216K` |
+| Apply-by-email address | 75 (40%) | 12 of those disguise the address (`[at]`, `(at)`, `\[at\]`, `at … dot …`) |
+| Location | 168 (89%) | from the header, skipping taglines, salaries, seniority and job types |
+| Careers / apply link | 165 (87%) | prefers job-board links (Ashby, Greenhouse, Lever, `/careers`) over the homepage |
+| Tech stack | 103 (54%) | ~30 technologies, shown in the order the post mentions them |
+| Salary range | 47 (25%) | `$162,000 - $216,000`, `$180k–$225k`, `€100–140k`, `90k € to 105k €` → one format |
 
-Edge cases the parser handles, each found in real posts:
+Edge cases the parser handles, each found in real posts and each covered by a test:
 
-- headers that lead with the role (`Full Stack Engineer | Ajax | …`) or use `--` instead of `|`
+- headers that lead with the role (`Full Stack Engineer | Ajax | …`), use `--` instead of `|`, or sit on the second line under the job title
 - `*Thinkwell Is Hiring: AI Engineers…*` → company **Thinkwell**
 - short role words matched as whole words, so “Contractor” isn't a CTO and “international” isn't an intern
+- “ONSITE (in person, not remote)” isn't a remote job
 - hardware “RF front-end” isn't a frontend job
-- job seekers who post the “Who wants to be hired?” template in the hiring thread by mistake are dropped
+- “Apply at acme dot com” isn't turned into a made-up address
+- a list of five office cities is a location, not a tagline
+- moderator notes, complaints and “Who wants to be hired?” templates posted in the hiring thread are dropped
 - HN truncates long link text, so links are read from `href`, not the visible text
+- no salary in the post means no salary on the card — never a guess
+
+### How accurate is it?
+
+I took every 6th post of the December 2026 thread (33 posts, picked by position so I couldn't cherry-pick), read each one, and wrote down the right answer for every field by hand. [`accuracy.test.ts`](src/hn/accuracy.test.ts) runs the parser on those posts and compares field by field:
+
+| Field | First run | After fixes |
+|---|---|---|
+| Is it a job post? | 32 / 33 | 33 / 33 |
+| Company | 31 / 32 | 32 / 32 |
+| Emails | 30 / 32 | 31 / 32 |
+| Location | 27 / 32 | 31 / 32 |
+| Salary | 30 / 32 | 31 / 32 |
+| Remote or not | 30 / 32 | 32 / 32 |
+
+The first run exposed 8 parser bugs, and writing the unit tests found 2 more (capitalized “Go” wasn't detected; “apply at acme dot com” became a made-up email). The fixes are general rules, listed above, and I compared the parser's output on all 189 posts before and after to make sure nothing else changed. The three misses that are left are rare formats I chose not to special-case: `(jobs-backend||jobs-elixir)@classic.com`, an Indian salary in lakhs (`₹12–22 LPA`), and a role named “Growth hackers / affiliates” read as a location.
+
+Since the fixes were made while looking at these 33 posts, the “after” numbers are optimistic. The honest next check is a fresh sample from the January thread, labeled before running the parser. The test also fails if any field drops below today's score, so the parser can't quietly get worse.
 
 ## Experiment: matching jobs to a profile with a local LLM
 
@@ -95,8 +124,11 @@ React 19 · TypeScript · Vite · Tailwind CSS v4 · lucide icons · Geist font 
 
 ```bash
 npm install
-npm run dev     # http://localhost:5173
+npm run dev     # http://localhost:5050
+npm test        # 74 tests: parser edge cases, filters, and the accuracy check
 ```
+
+GitHub Actions runs lint, tests and the production build on every push.
 
 Routes: `/` jobs · `/tracker` applications · `/gjs` my older job-board search page.
 
@@ -114,7 +146,7 @@ There's no server and no account. Your filters, Seen / Applied states, notes and
 
 **Product**
 - Insights: which stacks are hiring, remote share and salary ranges month over month
-- Parser test suite built from real posts, plus an extraction-accuracy page
+- A fresh hand-labeled sample each month, so the accuracy numbers stay honest
 
 ---
 
