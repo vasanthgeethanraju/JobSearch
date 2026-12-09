@@ -5,7 +5,7 @@ import { STATUS_KEY, initialStatuses } from './statuses'
 import type { JobSnapshot, Stage, StatusEntry } from './statuses'
 import Header from './Header'
 import Footer from './Footer'
-import { daysSince, hostname, relativeDays, shortDate } from './format'
+import { NO_COMPANY, daysSince, hostname, relativeDays, shortDate } from './format'
 import { Toggle, input, muted, secondaryButton, surface } from './ui'
 
 const STAGES: { id: Stage; label: string; dot: string }[] = [
@@ -31,7 +31,7 @@ interface Application {
 const needsFollowUp = (app: Application) => app.stage === 'applied' && (daysSince(app.at) ?? 0) >= FOLLOW_UP_AFTER_DAYS
 
 function followUpUrl(job: JobSnapshot): string {
-  const subject = `Following up: ${job.role} at ${job.company}`
+  const subject = `Following up: ${job.role}${job.company ? ` at ${job.company}` : ''}`
   return `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(job.email ?? '')}&su=${encodeURIComponent(subject)}`
 }
 
@@ -90,7 +90,7 @@ function ApplicationRow({ app, onStage, onNotes, onRemove }: RowProps) {
       <div className="flex flex-col sm:flex-row sm:items-start gap-3">
         <div className="flex-1 min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="font-semibold">{job?.company ?? `HN post #${app.id}`}</h3>
+            <h3 className="font-semibold">{job ? (job.company ?? NO_COMPANY) : `HN post #${app.id}`}</h3>
             {needsFollowUp(app) && (
               <span className="inline-flex items-center gap-1 h-5 px-2 rounded-full bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 text-xs font-medium">
                 <BellRing size={12} /> Follow up

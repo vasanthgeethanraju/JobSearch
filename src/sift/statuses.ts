@@ -7,7 +7,7 @@ export type Stage = 'applied' | 'replied' | 'interviewing' | 'offer' | 'rejected
 
 // Saved when you mark a job applied, so the tracker works without re-fetching HN (old threads drop off the month list)
 export interface JobSnapshot {
-  company: string
+  company: string | null
   role: string
   location: string | null
   salary: string | null

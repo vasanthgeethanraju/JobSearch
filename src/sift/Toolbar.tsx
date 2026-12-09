@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import { Search, SlidersHorizontal, X } from 'lucide-react'
-import { ROLE_PRESETS, DEFAULT_FILTERS, activeFilterCount } from '../hn/filters'
+import { ROLE_PRESETS, activeFilterCount, parseKeywords } from '../hn/filters'
 import type { Filters, RolePreset, SortOrder, WorkType } from '../hn/filters'
 import { parseThreadId } from '../hn/hnApi'
 import type { HNThread } from '../hn/types'
@@ -178,16 +178,51 @@ function Toolbar(props: Props) {
             <div className="flex justify-between items-center pt-2 border-t border-zinc-200 dark:border-zinc-800">
               <button
                 onClick={onResetFilters}
-                disabled={JSON.stringify({ ...filters, view: '', sort: '' }) === JSON.stringify({ ...DEFAULT_FILTERS, view: '', sort: '' })}
+                disabled={filterCount === 0}
                 className={`cursor-pointer disabled:cursor-default disabled:opacity-40 text-sm ${muted} hover:text-zinc-900 dark:hover:text-zinc-100`}
               >
-                Reset to defaults
+                Clear all
               </button>
               <button onClick={() => onFiltersOpen(false)} className={primaryButton}>Done</button>
             </div>
           </div>
         )}
       </div>
+    </div>
+  )
+}
+
+// The active filters as removable chips, so "27 of 192 posts" explains itself without opening the popover
+export function ActiveFilters({ filters, onFilters, onClear }: { filters: Filters; onFilters: (patch: Partial<Filters>) => void; onClear: () => void }) {
+  const keywords = parseKeywords(filters.keywords)
+  const chips: { label: string; remove: () => void }[] = [
+    ...(filters.emailOnly ? [{ label: 'Email only', remove: () => onFilters({ emailOnly: false }) }] : []),
+    ...filters.presets.map(preset => ({ label: preset, remove: () => onFilters({ presets: filters.presets.filter(p => p !== preset) }) })),
+    ...keywords.map(keyword => ({
+      label: `“${keyword}”`,
+      remove: () => onFilters({ keywords: keywords.filter(k => k !== keyword).join(', ') }),
+    })),
+    ...(filters.workType !== 'Any' ? [{ label: filters.workType, remove: () => onFilters({ workType: 'Any' }) }] : []),
+  ]
+  if (chips.length === 0) return null
+
+  return (
+    <div className="flex flex-wrap items-center gap-2 -mt-1">
+      {chips.map(chip => (
+        <button
+          key={chip.label}
+          onClick={chip.remove}
+          aria-label={`Remove filter: ${chip.label}`}
+          className="cursor-pointer inline-flex items-center gap-1.5 h-7 pl-3 pr-2 rounded-full bg-brand-soft border border-brand-line text-brand-text text-sm hover:border-brand transition-colors"
+        >
+          {chip.label} <X size={14} />
+        </button>
+      ))}
+      {chips.length > 1 && (
+        <button onClick={onClear} className={`cursor-pointer px-1 text-sm ${muted} hover:text-zinc-900 dark:hover:text-zinc-100`}>
+          Clear all
+        </button>
+      )}
     </div>
   )
 }

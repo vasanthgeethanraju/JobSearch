@@ -16,7 +16,7 @@ function isCorrect(field: Field, job: HNJob | null, label: Label): boolean {
   if (field === 'isJob') return (job !== null) === label.isJob
   if (!job) return false
   switch (field) {
-    case 'company': return job.company.toLowerCase() === label.company!.toLowerCase()
+    case 'company': return job.company?.toLowerCase() === label.company?.toLowerCase()
     case 'emails': return sameSet(job.emails, label.emails!)
     case 'location': return label.location === null
       ? job.location === null

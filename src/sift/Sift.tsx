@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { CheckCheck, Inbox } from 'lucide-react'
 import { fetchHiringThreads, fetchThreadJobs } from '../hn/hnApi'
-import { DEFAULT_FILTERS, filterJobs, matchesView, sortJobs } from '../hn/filters'
+import { DEFAULT_FILTERS, activeFilterCount, filterJobs, matchesView, sortJobs } from '../hn/filters'
 import type { Filters, JobStatus, StatusView } from '../hn/filters'
 import { useStoredState } from '../hn/useStoredState'
 import type { HNJob, HNThread } from '../hn/types'
@@ -9,7 +9,7 @@ import { STATUS_KEY, initialStatuses, previousVisit, snapshotOf } from './status
 import type { StatusEntry } from './statuses'
 import Header from './Header'
 import Footer from './Footer'
-import Toolbar from './Toolbar'
+import Toolbar, { ActiveFilters } from './Toolbar'
 import JobGrid, { JobGridSkeleton } from './JobGrid'
 import Drawer from './Drawer'
 import JobDetail from './JobDetail'
@@ -92,6 +92,8 @@ function Sift() {
   }, [jobs, statuses, month, setStatuses])
 
   const updateFilters = useCallback((patch: Partial<Filters>) => setFilters(prev => ({ ...prev, ...patch })), [setFilters])
+  // Clears what narrows the list; the New/Applied tab and the sort order stay
+  const clearFilters = () => setFilters(prev => ({ ...DEFAULT_FILTERS, view: prev.view, sort: prev.sort }))
 
   const matching = filterJobs(jobs, filters, search)
   const shown = sortJobs(matching, filters.sort).filter(job => matchesView(statuses[job.id]?.status, filters.view))
@@ -183,7 +185,9 @@ function Sift() {
     ? 'Loading this month’s jobs…'
     : newCount > 0
       ? `${newCount} new job${newCount === 1 ? '' : 's'} since your last visit`
-      : `${matching.length} job${matching.length === 1 ? '' : 's'} match your filters`
+      : activeFilterCount(filters) > 0 || search.trim()
+        ? `${matching.length} job${matching.length === 1 ? ' matches' : 's match'} your filters`
+        : `${matching.length} job${matching.length === 1 ? '' : 's'} this month`
 
   const detail = selected && (
     <JobDetail
@@ -204,8 +208,9 @@ function Sift() {
       <main className="mx-auto max-w-7xl px-4 py-6 sm:py-8 flex flex-col gap-5">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">{headline}</h1>
+          {/* One line for first-time visitors; the month and post count are in the toolbar and the tabs below */}
           <p className={`mt-1 text-sm ${muted}`}>
-            {month ? `${month} · ` : ''}Hacker News “Who is hiring?”{jobs.length > 0 && ` · ${jobs.length} posts`}
+            Every post from Hacker News “Who is hiring?”{month ? `, ${month}` : ''}, as cards
           </p>
         </div>
 
@@ -220,10 +225,11 @@ function Sift() {
           searchRef={searchRef}
           filters={filters}
           onFilters={updateFilters}
-          onResetFilters={() => setFilters(prev => ({ ...DEFAULT_FILTERS, view: prev.view, sort: prev.sort }))}
+          onResetFilters={clearFilters}
           filtersOpen={filtersOpen}
           onFiltersOpen={setFiltersOpen}
         />
+        <ActiveFilters filters={filters} onFilters={updateFilters} onClear={clearFilters} />
 
         {/* On error show only the message — the previous thread stays loaded and returns once it's cleared */}
         {error ? (

@@ -3,7 +3,7 @@ import type { StatusEntry } from './statuses'
 import type { HNJob } from '../hn/types'
 import { JobMeta } from './JobGrid'
 import { Chip, Kbd, muted, primaryButton, secondaryButton } from './ui'
-import { gmailComposeUrl, hostname, roleLabel, shortDate } from './format'
+import { NO_COMPANY, gmailComposeUrl, hostname, roleLabel, shortDate } from './format'
 
 // Copy is the main action; Gmail opens a pre-filled compose window
 function EmailButton({ job, email, copied, onCopy }: { job: HNJob; email: string; copied: boolean; onCopy: () => void }) {
@@ -48,7 +48,7 @@ function JobDetail({ job, status, copiedEmail, onCopy, onToggleSeen, onToggleApp
           <div className="min-w-0">
             <p className={`flex items-center gap-1.5 text-sm ${muted}`}>
               <Building2 size={14} className="shrink-0" />
-              <span className="truncate">{job.company}</span>
+              <span className={`truncate ${job.company ? '' : 'italic'}`}>{job.company ?? NO_COMPANY}</span>
             </p>
             <h2 className="mt-1 text-xl font-semibold tracking-tight">{job.roles.length > 1 ? job.roles.join(' · ') : roleLabel(job)}</h2>
           </div>

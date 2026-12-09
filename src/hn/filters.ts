@@ -23,9 +23,10 @@ export interface Filters {
   sort: SortOrder
 }
 
+// New visitors see every post; the filters they pick are saved in their browser
 export const DEFAULT_FILTERS: Filters = {
-  emailOnly: true,
-  presets: ['Frontend', 'Full-stack'],
+  emailOnly: false,
+  presets: [],
   keywords: '',
   workType: 'Any',
   view: 'New',
@@ -44,7 +45,7 @@ export function matchedPresets(job: HNJob, presets: RolePreset[]): RolePreset[] 
   return presets.filter(p => ROLE_PRESETS[p].test(job.text))
 }
 
-function parseKeywords(keywords: string): string[] {
+export function parseKeywords(keywords: string): string[] {
   return keywords.split(',').map(k => k.trim().toLowerCase()).filter(Boolean)
 }
 
@@ -84,6 +85,8 @@ export function sortJobs(jobs: HNJob[], sort: SortOrder): HNJob[] {
   const sorted = [...jobs]
   if (sort === 'Newest') sorted.sort((a, b) => b.postedAt.localeCompare(a.postedAt))
   if (sort === 'Oldest') sorted.sort((a, b) => a.postedAt.localeCompare(b.postedAt))
-  if (sort === 'Company A–Z') sorted.sort((a, b) => a.company.localeCompare(b.company, undefined, { sensitivity: 'base' }))
+  // Posts without a company name go last
+  if (sort === 'Company A–Z') sorted.sort((a, b) => (a.company === null ? 1 : 0) - (b.company === null ? 1 : 0) ||
+    (a.company ?? '').localeCompare(b.company ?? '', undefined, { sensitivity: 'base' }))
   return sorted
 }

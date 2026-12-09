@@ -4,7 +4,7 @@ import { Banknote, Briefcase, CircleCheck, ExternalLink, Eye, Mail, MapPin } fro
 import type { JobStatus } from '../hn/filters'
 import type { HNJob } from '../hn/types'
 import { Chip, muted, surface } from './ui'
-import { gmailComposeUrl, roleLabel, shortDate, workTypeLabel } from './format'
+import { cardTitles, gmailComposeUrl, shortDate, workTypeLabel } from './format'
 
 const MAX_CHIPS = 4
 
@@ -36,6 +36,7 @@ interface CardProps {
 function JobCard({ job, selected, isNew, status, onOpen, onToggleSeen, onToggleApplied }: CardProps) {
   const ref = useRef<HTMLDivElement>(null)
   const email = job.emails[0]
+  const titles = cardTitles(job)
 
   // Keyboard focus follows the selection (so Enter opens the card j/k landed on) and keeps it in view
   useEffect(() => {
@@ -59,8 +60,8 @@ function JobCard({ job, selected, isNew, status, onOpen, onToggleSeen, onToggleA
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="font-semibold truncate">{job.company}</h3>
-          <p className="text-sm text-zinc-600 dark:text-zinc-300 line-clamp-1">{roleLabel(job)}</p>
+          <h3 className="font-semibold truncate">{titles.title}</h3>
+          <p className={`text-sm line-clamp-1 ${job.company ? 'text-zinc-600 dark:text-zinc-300' : `italic ${muted}`}`}>{titles.subtitle}</p>
         </div>
         <span className={`shrink-0 flex items-center gap-1.5 font-mono text-xs ${muted}`}>
           {isNew && <span title="New since your last visit" className="size-2 rounded-full bg-brand-accent" />}

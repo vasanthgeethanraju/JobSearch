@@ -11,7 +11,7 @@ export interface HNJob {
   hnUrl: string
   header: string          // first line, e.g. "Acme | Senior Frontend Engineer | NYC | REMOTE"
   headerParts: string[]   // header split on "|"
-  company: string
+  company: string | null  // null when the post doesn't clearly name the company
   roles: string[]         // header parts that look like job titles
   remote: boolean
   onsite: boolean

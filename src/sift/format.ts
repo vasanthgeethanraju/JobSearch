@@ -28,14 +28,25 @@ export function workTypeLabel(job: HNJob): string {
     .join(' · ')
 }
 
+// Said plainly when the post doesn't name it, rather than showing a guess
+export const NO_COMPANY = 'Company not named'
+
 export function roleLabel(job: HNJob): string {
-  if (job.roles.length === 0) return 'Roles listed in the post'
+  if (job.roles.length === 0) {
+    const multiple = job.headerParts.some(part => /^(multiple|various|several|many|all) (roles|positions|openings)/i.test(part))
+    return multiple ? 'Multiple roles' : 'Role not named'
+  }
   return job.roles.length > 1 ? `${job.roles[0]} +${job.roles.length - 1} more` : job.roles[0]
+}
+
+// Card heading: company, then role. Without a company name, the role becomes the heading.
+export function cardTitles(job: HNJob): { title: string; subtitle: string } {
+  return job.company ? { title: job.company, subtitle: roleLabel(job) } : { title: roleLabel(job), subtitle: NO_COMPANY }
 }
 
 export function gmailComposeUrl(job: HNJob, email: string): string {
   const role = job.roles[0] ?? 'Software Engineer'
-  const subject = `${role} at ${job.company} (via HN Who's Hiring)`
+  const subject = `${role}${job.company ? ` at ${job.company}` : ''} (via HN Who's Hiring)`
   return `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(email)}&su=${encodeURIComponent(subject)}`
 }
 

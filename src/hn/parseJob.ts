@@ -61,6 +61,51 @@ function cleanCompany(raw: string): string {
   return url ? url[1] : name
 }
 
+// A job title ends in one of these: "Software Engineer, Platform", "AI Integration Engineer".
+// ("Fortech Engineering" is a company, so "engineering" doesn't count.)
+const ROLE_NOUN = /\b(engineer|developer|designer|scientist|manager|architect|recruiter|analyst|researcher)s?\b/i
+
+// The company's own name at the start of a sentence or clause:
+// "Kaveronix is looking for…", "Sphinx Defense builds…", "Backed by Sequoia, Peregrine is the…"
+const COMPANY_IN_TEXT = /(?:^|[.!?,]\s+|\n\s*)([A-Z][\w&'.-]*(?:\s+[A-Z][\w&'.-]*){0,3})\s+(?:(?:is|are)\s+(?:looking|hiring|seeking|building|an?|the)|builds|makes|helps|develops)\b/g
+const NOT_A_NAME = /^(we|we're|our|i|i'm|this|the|it|you|they|that|there|here|who|what|if|my|a|an)\b/i
+
+// Personal mail providers say nothing about the company
+const PERSONAL_MAIL = /@(gmail|googlemail|outlook|hotmail|live|yahoo|icloud|me|proton|protonmail|pm|hey|fastmail)\./i
+
+function companyFromText(text: string): string | null {
+  for (const match of text.slice(0, 800).matchAll(COMPANY_IN_TEXT)) {
+    const name = match[1].trim()
+    if (!NOT_A_NAME.test(name)) return name
+  }
+  return null
+}
+
+// When the header's company field is really a job title or a sentence, look for the name elsewhere.
+// If nothing is reliable, return null and let the card say so, rather than showing a title as the company.
+function resolveCompany(field: string, text: string, emails: string[]): { company: string | null; role: string | null } {
+  // "We are hiring for…" is cut to "We" by cleanCompany, so a lone pronoun counts as a sentence too
+  const isSentence = field.split(/\s+/).length > 7 || /^(hiring|we're|we are|we have|we need|looking)\b/i.test(field) ||
+    /^(we|i|our|this)$/i.test(field)
+  const isRole = !isSentence && ROLE_NOUN.test(field)
+  if (field && !isSentence && !isRole) return { company: field, role: null }
+  // "DuckDuckGo - we are looking for…" / "Coders Collective [doc.] - Remote (US/EU) - Contract"
+  const lead = field.split(/\s+-\s+|:\s+/)[0].replace(/\s*\[[^\]]*\]/g, '').trim()
+  if (isSentence && lead !== field && lead.split(/\s+/).length <= 4 && /^[A-Z0-9]/.test(lead) && !NOT_A_NAME.test(lead) && !ROLE_NOUN.test(lead)) {
+    return { company: lead, role: null }
+  }
+  const emailDomain = emails.find(e => !PERSONAL_MAIL.test(e))?.split('@')[1] ?? null
+  return { company: companyFromText(text) ?? emailDomain, role: isRole ? field : null }
+}
+
+// When the header names no role, the first lines often do: "We're hiring a Senior Software Engineer…"
+const ROLE_IN_TEXT = /\b(?:hiring|looking for|seeking)[:\s]\s*(?:an?\s+|our\s+(?:first\s+)?)?((?:[\w/+.-]+\s+){0,4}?(?:engineer|developer|designer|scientist|manager|architect)s?)\b/i
+
+function roleFromText(text: string): string | null {
+  const role = text.slice(0, 600).match(ROLE_IN_TEXT)?.[1]
+  return role ? role[0].toUpperCase() + role.slice(1) : null
+}
+
 // Most headers start with the company, but some lead with the role: "Full Stack Engineer | Ajax | …"
 function companyIndex(parts: string[]): number {
   const leadsWithRole = ROLE_WORDS.test(parts[0]) && !/\b(is|are) hiring\b/i.test(parts[0])
@@ -110,8 +155,17 @@ export function parseJob(comment: AlgoliaComment): HNJob | null {
   const otherParts = headerParts.filter((_, i) => i !== companyAt)
   const roles = otherParts.filter(p => ROLE_WORDS.test(p) && !/https?:\/\//.test(p))
   if (titleLine && ROLE_WORDS.test(titleLine)) roles.unshift(titleLine)
+  const { company, role: roleInCompanyField } = resolveCompany(cleanCompany(headerParts[companyAt] ?? ''), text, emails)
+  if (roleInCompanyField) roles.unshift(roleInCompanyField)
+  const multipleRoles = headerParts.some(part => /^(multiple|various|several|many|all) (roles|positions|openings)/i.test(part))
+  if (roles.length === 0 && !multipleRoles) {
+    const role = roleFromText(text)
+    if (role) roles.push(role)
+  }
   // "ONSITE (in person, not remote)" is not a remote job
   const workMode = header.replace(/\b(?:not|no)\s+remote\b/gi, '')
+  // A header-less post that names neither a company nor a role is chat, e.g. "Interesting to see that…"
+  if (!hasFields(header) && !company && roles.length === 0) return null
 
   return {
     id: comment.id,
@@ -120,7 +174,7 @@ export function parseJob(comment: AlgoliaComment): HNJob | null {
     hnUrl: `https://news.ycombinator.com/item?id=${comment.id}`,
     header,
     headerParts,
-    company: cleanCompany(headerParts[companyAt] ?? ''),
+    company,
     roles,
     remote: /\bremote\b/i.test(workMode),
     onsite: /\bon-?site\b|\bin[- ]office\b/i.test(workMode),

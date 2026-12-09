@@ -37,7 +37,9 @@ describe('filterJobs', () => {
   it('work type', () => expect(ids({ workType: 'Hybrid' })).toEqual([2]))
   it('ORs presets and keywords together', () => expect(ids({ presets: ['Frontend'], keywords: 'design systems' })).toEqual([1, 3]))
   it('searches case-insensitively', () => expect(ids({}, '  DJANGO ')).toEqual([2]))
-  it('counts active filters for the badge', () => expect(activeFilterCount(DEFAULT_FILTERS)).toBe(3))
+  it('starts new visitors with no filters', () => expect(activeFilterCount(DEFAULT_FILTERS)).toBe(0))
+  it('counts active filters for the badge', () =>
+    expect(activeFilterCount({ ...DEFAULT_FILTERS, emailOnly: true, presets: ['Frontend', 'Full-stack'] })).toBe(3))
 })
 
 describe('sortJobs', () => {
@@ -53,5 +55,12 @@ describe('sortJobs', () => {
   it('does not reorder the original list', () => {
     sortJobs(jobs, 'Oldest')
     expect(jobs.map(j => j.id)).toEqual([1, 2, 3])
+  })
+})
+
+describe('posts without a company name', () => {
+  it('sort last in Company A–Z', () => {
+    const jobs = [job({ id: 1, company: null }), job({ id: 2, company: 'Zed' }), job({ id: 3, company: 'acme' })]
+    expect(sortJobs(jobs, 'Company A–Z').map(j => j.id)).toEqual([3, 2, 1])
   })
 })

@@ -127,3 +127,54 @@ describe('apply link', () => {
     expect(post('Acme | Engineer', '<a href="https://news.ycombinator.com/item?id=1">thread</a>')!.careerLink).toBeNull()
   })
 })
+
+// Real headers where the company field holds a job title or a whole sentence
+describe('company and role fallbacks', () => {
+  it('moves a job title out of the company field and finds the company in the text', () => {
+    const job = post('Software Engineer — Remote — US Only — US Work Authorization Required', 'Kaveronix is looking for experienced Software Engineers.')!
+    expect(job.company).toBe('Kaveronix')
+    expect(job.roles).toEqual(['Software Engineer'])
+  })
+
+  it('says the company is unknown rather than showing a job title as the company', () => {
+    const job = post('AI Integration Engineer', 'New York, NY or San Francisco Bay Area', 'Apply: <a href="https://forms.example.com/x">form</a>')!
+    expect(job.company).toBeNull()
+    expect(job.roles).toEqual(['AI Integration Engineer'])
+  })
+
+  it('finds the company named at the start of a sentence header', () => {
+    expect(post('Sphinx Defense builds software to solve complex national security problems for America and its allies.', '<a href="https://sphinx.com">jobs</a>')!.company)
+      .toBe('Sphinx Defense')
+    expect(post('Backed by Sequoia Capital, Peregrine is the operational AI platform SF / NYC / DC | In-office 4 days')!.company)
+      .toBe('Peregrine')
+  })
+
+  it('takes the name before " - " when the rest is a sentence', () => {
+    expect(post('DuckDuckGo - we are looking for candidates that are excited to join us on a mission.', 'Email jobs@duckduckgo.com')!.company).toBe('DuckDuckGo')
+  })
+
+  it('falls back to the email domain, but never a personal one', () => {
+    expect(post('Hiring a part-time Remote Backend Engineer into buzzabout to help marketing teams.', 'Send your CV to viktor@buzzabout.ai')!.company)
+      .toBe('buzzabout.ai')
+    expect(post('Hiring a part-time Remote Backend Engineer to help marketing teams with data.', 'Send your CV to viktor@gmail.com')!.company)
+      .toBeNull()
+  })
+
+  it('keeps real company names that look like sentences or roles', () => {
+    expect(post('We The Flywheel | Agentic QA Engineer | REMOTE (worldwide)')!.company).toBe('We The Flywheel')
+    expect(post('Fortech Engineering | Full-Stack Software Developer | Remote')!.company).toBe('Fortech Engineering')
+  })
+
+  it('finds the role in the first lines when the header has none', () => {
+    expect(post('Order Editing (Shopify app) <> orderediting.com <> Hiring a Senior Software Engineer', 'Email jobs@orderediting.com')!.roles)
+      .toEqual(['Senior Software Engineer'])
+  })
+
+  it('does not guess a role when the header says "Multiple roles"', () => {
+    expect(post('Tutor Intelligence | Multiple Roles | Boston, MA | ONSITE', "I'm hiring a platform engineer here.")!.roles).toEqual([])
+  })
+
+  it('drops a chat comment that names no company or role', () => {
+    expect(post('Interesting to see that two-thirds of the companies have some AI angle', '<a href="https://docs.google.com/x">sheet</a>')).toBeNull()
+  })
+})

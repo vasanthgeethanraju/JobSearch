@@ -6,7 +6,7 @@
 
 **[Live app](https://jobs.vasanthgeethanraju.com)** · **[Source](https://github.com/vasanthgeethanraju/JobSearch)**
 
-| 189 job posts | 75 apply by email | 97–100% correct |
+| 188 job posts | 75 apply by email | 97–100% correct |
 |---|---|---|
 | in the December 2026 thread | 40% of posts, 12 with the address disguised | per field, on 33 hand-checked posts ([how it's measured](#how-accurate-is-it)) |
 
@@ -26,7 +26,7 @@
 
 - **Always the latest thread** — finds the newest “Who is hiring?” post automatically; older months are one click away, or paste any thread link.
 - **Structured cards from free text** — company, role, location, work type, salary range and tech stack, parsed from each post.
-- **Filters that match how people apply** — email-only (on by default), Frontend / Full-stack / Backend presets plus your own keywords, Remote / Hybrid / Onsite, search, sort.
+- **Filters that match how people apply** — email-only, Frontend / Full-stack / Backend presets plus your own keywords, Remote / Hybrid / Onsite, search, sort. Active filters show as removable chips, so the count always explains itself. New visitors start with every post; your choices are saved in your browser.
 - **Only what's new** — a “new since your last visit” count, Seen / Applied states, and “mark all seen” to clear the day's list.
 - **One-click apply** — “Email to apply” opens a pre-filled Gmail draft; the drawer also copies the address or opens the company's careers page.
 - **Application tracker** — every job you mark applied, across months: stages (Applied → Replied → Interviewing → Offer / Rejected), notes, response rate, a follow-up nudge after 7 days of silence with a pre-filled follow-up email, and CSV export.
@@ -62,26 +62,29 @@ flowchart LR
 
 HN posts have no schema — the first line is usually `Company | Role | Location | Remote`, but not always.
 
-**Coverage** — how often each field is found, across all 189 job posts in the December 2026 thread. This says something came back, not that it's right; accuracy is [below](#how-accurate-is-it).
+**Coverage** — how often each field is found, across all 188 job posts in the December 2026 thread. This says something came back, not that it's right; accuracy is [below](#how-accurate-is-it).
 
 | Field | Found in | Notes |
 |---|---|---|
 | Apply-by-email address | 75 (40%) | 12 of those disguise the address (`[at]`, `(at)`, `\[at\]`, `at … dot …`) |
 | Location | 168 (89%) | from the header, skipping taglines, salaries, seniority and job types |
-| Careers / apply link | 165 (87%) | prefers job-board links (Ashby, Greenhouse, Lever, `/careers`) over the homepage |
-| Tech stack | 103 (54%) | ~30 technologies, shown in the order the post mentions them |
+| Careers / apply link | 164 (87%) | prefers job-board links (Ashby, Greenhouse, Lever, `/careers`) over the homepage |
+| Tech stack | 103 (55%) | ~30 technologies, shown in the order the post mentions them |
+| Company name | 186 (99%) | the other 2 posts don't name one, and the card says “Company not named” instead of guessing |
+| Role | 138 (73%) | from the header, else the first lines (“We're hiring a Senior Software Engineer…”); many of the rest say “Multiple roles” |
 | Salary range | 47 (25%) | `$162,000 - $216,000`, `$180k–$225k`, `€100–140k`, `90k € to 105k €` → one format |
 
 Edge cases the parser handles, each found in real posts and each covered by a test:
 
 - headers that lead with the role (`Full Stack Engineer | Ajax | …`), use `--` instead of `|`, or sit on the second line under the job title
 - `*Thinkwell Is Hiring: AI Engineers…*` → company **Thinkwell**
+- a job title or a whole sentence where the company should be (`Software Engineer — Remote — US Only`, `Sphinx Defense builds software to…`): the role moves to the role line, and the company comes from the text (“**Kaveronix** is looking for…”) or the email domain. If neither is reliable, the card says **Company not named** rather than showing a job title as the company
 - short role words matched as whole words, so “Contractor” isn't a CTO and “international” isn't an intern
 - “ONSITE (in person, not remote)” isn't a remote job
 - hardware “RF front-end” isn't a frontend job
 - “Apply at acme dot com” isn't turned into a made-up address
 - a list of five office cities is a location, not a tagline
-- moderator notes, complaints and “Who wants to be hired?” templates posted in the hiring thread are dropped
+- moderator notes, chat comments and “Who wants to be hired?” templates posted in the hiring thread are dropped
 - HN truncates long link text, so links are read from `href`, not the visible text
 - no salary in the post means no salary on the card — never a guess
 
@@ -98,7 +101,9 @@ I took every 6th post of the December 2026 thread (33 posts, picked by position 
 | Salary | 30 / 32 | 31 / 32 |
 | Remote or not | 30 / 32 | 32 / 32 |
 
-The first run exposed 8 parser bugs, and writing the unit tests found 2 more (capitalized “Go” wasn't detected; “apply at acme dot com” became a made-up email). The fixes are general rules, listed above, and I compared the parser's output on all 189 posts before and after to make sure nothing else changed. The three misses that are left are rare formats I chose not to special-case: `(jobs-backend||jobs-elixir)@classic.com`, an Indian salary in lakhs (`₹12–22 LPA`), and a role named “Growth hackers / affiliates” read as a location.
+The first run exposed 8 parser bugs, and writing the unit tests found 2 more (capitalized “Go” wasn't detected; “apply at acme dot com” became a made-up email). The fixes are general rules, listed above, and I compared the parser's output on every post in the thread before and after to make sure nothing else changed.
+
+A 33-post sample has limits: it scored company names 32 / 32, yet a review of the whole thread found 7 cards with a job title or a sentence as the company — about 4% of posts, which a sample this size can easily miss. Those are fixed and each one is now a test. The three misses that are left are rare formats I chose not to special-case: `(jobs-backend||jobs-elixir)@classic.com`, an Indian salary in lakhs (`₹12–22 LPA`), and a role named “Growth hackers / affiliates” read as a location.
 
 Since the fixes were made while looking at these 33 posts, the “after” numbers are optimistic. The honest next check is a fresh sample from the January thread, labeled before running the parser. The test also fails if any field drops below today's score, so the parser can't quietly get worse.
 
