@@ -71,7 +71,17 @@ The fix is a small [Vercel Function](api/jobs.ts) in front of HN:
 - **Smaller download.** Only top-level posts and the four fields the parser reads are sent, compressed: **366 KB → 94 KB**.
 - **Still works if it doesn't.** If the endpoint is unavailable, the app falls back to calling HN directly, as before. It only serves “Who is hiring?” threads, so it isn't an open HN proxy; any other pasted thread link loads straight from HN.
 
-Parsing stays in the browser, so the parser, its tests and the accuracy check are unchanged. In a local browser test with the endpoint's real response, cards appeared after one request in 0.44 s, even in the slower development build.
+Parsing stays in the browser, so the parser, its tests and the accuracy check are unchanged.
+
+**Result on the live site:** the first screen's data now arrives in **0.13–0.28 s** from Vercel's cache, down from 2.1–4.6 s.
+
+**Then switching months was slow.** Each month is cached separately, so the first person to open, say, August waited on HN: **3.9 s** on a cache miss, **0.2 s** for everyone after. Three changes:
+
+- **Preload the two previous months** half a second after the cards appear, so switching to them is instant. A preload and a click on the same month share one request.
+- **Keep loaded months in memory** for 15 minutes, so switching back makes no request at all.
+- **Cache past months for a day** instead of 15 minutes. Once a newer thread is up, an old one barely changes, so most visitors never hit a miss. The current month stays at 15 minutes, so new posts still show up.
+
+The known limit: an older month that nobody has opened in the last day still takes a few seconds the first time.
 
 ## Turning free text into data
 
@@ -145,7 +155,7 @@ React 19 · TypeScript · Vite · Tailwind CSS v4 · lucide icons · Geist font 
 ```bash
 npm install
 npm run dev     # http://localhost:5050 (no /api here, so it loads straight from HN)
-npm test        # 102 tests: parser edge cases, filters, the accuracy check, the API endpoint and its fallback
+npm test        # 111 tests: parser edge cases, filters, the accuracy check, the API endpoint, caching and fallback
 ```
 
 GitHub Actions runs lint, tests and the production build on every push.

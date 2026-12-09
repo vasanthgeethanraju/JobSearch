@@ -62,10 +62,52 @@ async function fetchThreadFromHN(threadId: number): Promise<ThreadJobs> {
   return { id: threadId, title: data.title, jobs: parsePosts(data.children) }
 }
 
-export async function fetchThreadJobs(threadId: number): Promise<ThreadJobs> {
+async function loadThread(threadId: number): Promise<ThreadJobs> {
   const cached = await fromCache(threadId)
   if (cached?.thread) return { id: cached.thread.id, title: cached.thread.title, jobs: parsePosts(cached.thread.posts) }
   return fetchThreadFromHN(threadId)
+}
+
+// Months already loaded this visit, so switching back is instant. Kept for 15 minutes, like the CDN,
+// so a tab left open still picks up new posts.
+const KEEP_MS = 15 * 60_000
+const loaded = new Map<number, { thread: ThreadJobs; at: number }>()
+// Requests in progress, so a preload and a click on the same month share one request
+const inFlight = new Map<number, Promise<ThreadJobs>>()
+
+function remember(thread: ThreadJobs) {
+  loaded.set(thread.id, { thread, at: Date.now() })
+}
+
+// A month that's already in memory, or undefined — lets the page switch without a loading state
+export function loadedThread(threadId: number): ThreadJobs | undefined {
+  const entry = loaded.get(threadId)
+  return entry && Date.now() - entry.at < KEEP_MS ? entry.thread : undefined
+}
+
+export function fetchThreadJobs(threadId: number): Promise<ThreadJobs> {
+  const ready = loadedThread(threadId)
+  if (ready) return Promise.resolve(ready)
+  let request = inFlight.get(threadId)
+  if (!request) {
+    request = loadThread(threadId)
+      .then(thread => { remember(thread); return thread })
+      .finally(() => inFlight.delete(threadId))
+    inFlight.set(threadId, request)
+  }
+  return request
+}
+
+// Load months in the background so switching to them is instant. Failures are ignored here;
+// if the person opens that month, it's requested again and any error is shown then.
+export function preloadThreads(threadIds: number[]) {
+  for (const id of threadIds) fetchThreadJobs(id).catch(() => {})
+}
+
+// For tests
+export function forgetLoadedThreads() {
+  loaded.clear()
+  inFlight.clear()
 }
 
 // First load: the month list and the newest thread — one cached request instead of two in a row to HN
@@ -73,8 +115,11 @@ export async function fetchLatest(): Promise<{ threads: HNThread[]; thread: Thre
   const cached = await fromCache()
   if (cached?.threads) {
     const thread = cached.thread && { id: cached.thread.id, title: cached.thread.title, jobs: parsePosts(cached.thread.posts) }
+    if (thread) remember(thread)
     return { threads: cached.threads, thread }
   }
   const threads = await fetchHiringThreads()
-  return { threads, thread: threads.length > 0 ? await fetchThreadFromHN(threads[0].id) : null }
+  const thread = threads.length > 0 ? await fetchThreadFromHN(threads[0].id) : null
+  if (thread) remember(thread)
+  return { threads, thread }
 }

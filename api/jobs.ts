@@ -7,9 +7,17 @@
 
 const ALGOLIA = 'https://hn.algolia.com/api/v1'
 
-// Fresh for 15 minutes; after that the CDN keeps serving the old copy while it refreshes in the background.
-// Posts trickle into a thread over the month, so 15 minutes stale is fine.
+// The current month: fresh for 15 minutes, then the CDN keeps serving the old copy while it refreshes
+// in the background. Posts trickle into a thread over the month, so 15 minutes stale is fine.
 const CACHED = 'public, max-age=0, s-maxage=900, stale-while-revalidate=86400'
+// Past months barely change once the next thread is up, so the CDN keeps them for a day
+// (and serves them for a week while refreshing). Fewer visitors ever wait on HN for an older month.
+const CACHED_PAST = 'public, max-age=0, s-maxage=86400, stale-while-revalidate=604800'
+
+// Threads go up on the 1st of each month, so one older than this has been replaced by a newer one
+const PAST_AFTER_DAYS = 35
+export const cacheFor = (threadCreatedAt: string, now = Date.now()) =>
+  now - Date.parse(threadCreatedAt) > PAST_AFTER_DAYS * 86_400_000 ? CACHED_PAST : CACHED
 
 export interface ApiThread {
   id: number
@@ -40,7 +48,7 @@ class HttpError extends Error {
 
 // The parts of HN Algolia's responses that we read
 interface SearchResult { hits: { objectID: string; title: string; created_at: string }[] }
-interface Item { type: string; author: string | null; title: string; children: ApiPost[] }
+interface Item { type: string; author: string | null; title: string; created_at: string; children: ApiPost[] }
 
 async function getJson<T>(url: string): Promise<T> {
   const response = await fetch(url)
@@ -63,7 +71,7 @@ async function hiringThreads(): Promise<ApiThread[]> {
     }))
 }
 
-async function threadPosts(id: number): Promise<NonNullable<ApiResponse['thread']>> {
+async function threadPosts(id: number): Promise<NonNullable<ApiResponse['thread']> & { createdAt: string }> {
   const data = await getJson<Item>(`${ALGOLIA}/items/${id}`).catch(e => {
     throw e instanceof HttpError && e.status === 404 ? new HttpError(404, `No HN thread with id ${id}`) : e
   })
@@ -74,7 +82,7 @@ async function threadPosts(id: number): Promise<NonNullable<ApiResponse['thread'
   const posts = data.children
     .filter(child => child.text)
     .map(({ id, author, created_at, text }) => ({ id, author, created_at, text }))
-  return { id, title: data.title, posts }
+  return { id, title: data.title, posts, createdAt: data.created_at }
 }
 
 const json = (body: unknown, status: number, cache: string) =>
@@ -85,9 +93,13 @@ export async function GET(request: Request): Promise<Response> {
   if (param !== null && !/^\d{1,10}$/.test(param)) return json({ error: 'thread must be an HN item id' }, 400, 'no-store')
 
   try {
-    if (param !== null) return json({ thread: await threadPosts(Number(param)) } satisfies ApiResponse, 200, CACHED)
+    if (param !== null) {
+      const { createdAt, ...thread } = await threadPosts(Number(param))
+      return json({ thread } satisfies ApiResponse, 200, cacheFor(createdAt))
+    }
     const threads = await hiringThreads()
-    const thread = threads.length > 0 ? await threadPosts(threads[0].id) : null
+    const latest = threads.length > 0 ? await threadPosts(threads[0].id) : null
+    const thread = latest && { id: latest.id, title: latest.title, posts: latest.posts }
     return json({ threads, thread } satisfies ApiResponse, 200, CACHED)
   } catch (e) {
     const status = e instanceof HttpError ? e.status : 502

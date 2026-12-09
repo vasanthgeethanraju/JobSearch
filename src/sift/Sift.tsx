@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { CheckCheck, Inbox } from 'lucide-react'
-import { fetchLatest, fetchThreadJobs } from '../hn/hnApi'
+import { fetchLatest, fetchThreadJobs, loadedThread, preloadThreads } from '../hn/hnApi'
 import type { ThreadJobs } from '../hn/hnApi'
 import { DEFAULT_FILTERS, activeFilterCount, filterJobs, matchesView, sortJobs } from '../hn/filters'
 import type { Filters, JobStatus, StatusView } from '../hn/filters'
@@ -53,6 +53,13 @@ function Sift() {
 
   async function loadThread(id: number) {
     const request = ++latestRequest.current
+    // Already loaded this visit (or preloaded): switch with no loading state
+    const ready = loadedThread(id)
+    if (ready) {
+      setError('')
+      setLoading(false)
+      return showThread(ready)
+    }
     setLoading(true)
     setError('')
     try {
@@ -75,6 +82,8 @@ function Sift() {
         if (cancelled || request !== latestRequest.current) return
         setThreads(threads)
         if (thread) showThread(thread)
+        // Most people who switch months go back one or two, so have those ready — after the cards are on screen
+        setTimeout(() => preloadThreads(threads.slice(1, 3).map(t => t.id)), 500)
       })
       .catch(e => {
         if (cancelled || request !== latestRequest.current) return

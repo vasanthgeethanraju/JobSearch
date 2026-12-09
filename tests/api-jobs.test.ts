@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 // Lives outside api/ because Vercel turns every file there into an endpoint
-import { GET } from '../api/jobs'
+import { GET, cacheFor } from '../api/jobs'
 import type { ApiResponse } from '../api/jobs'
 
 const THREADS = {
@@ -11,7 +11,7 @@ const THREADS = {
   ],
 }
 const THREAD = {
-  type: 'story', author: 'whoishiring', title: 'Ask HN: Who is hiring? (December 2026)',
+  type: 'story', author: 'whoishiring', title: 'Ask HN: Who is hiring? (December 2026)', created_at: new Date().toISOString(),
   children: [
     { id: 1, author: 'acme', created_at: '2026-12-01', text: 'Acme | Engineer', points: null, children: [{ id: 11, text: 'a reply' }] },
     { id: 2, author: null, created_at: '2026-12-01', text: null, children: [] }, // deleted
@@ -89,5 +89,28 @@ describe('GET /api/jobs', () => {
     expect(await get()).toMatchObject({ status: 502, cache: 'no-store' })
     fakeHN({ search_by_date: new Error('network down') })
     expect(await get()).toMatchObject({ status: 502, cache: 'no-store', body: { error: 'network down' } })
+  })
+})
+
+describe('how long the CDN keeps a thread', () => {
+  const day = 86_400_000
+  const now = Date.parse('2026-12-08T12:00:00Z')
+
+  it('15 minutes for the current month, which still gets new posts', () => {
+    expect(cacheFor('2026-12-01T16:00:00Z', now)).toContain('s-maxage=900')
+  })
+
+  it('a day for past months, which barely change', () => {
+    expect(cacheFor(new Date(now - 40 * day).toISOString(), now)).toContain('s-maxage=86400')
+  })
+
+  it('applies to threads asked for by id', async () => {
+    fakeHN({ 'items/90': { body: { ...THREAD, created_at: '2026-10-01T15:00:00Z' } } })
+    expect((await get('?thread=90')).cache).toContain('s-maxage=86400')
+  })
+
+  it('does not send created dates to the browser', async () => {
+    fakeHN({ 'items/90': { body: THREAD } })
+    expect(Object.keys((await get('?thread=90')).body.thread!)).toEqual(['id', 'title', 'posts'])
   })
 })
