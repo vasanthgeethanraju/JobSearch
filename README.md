@@ -83,6 +83,11 @@ Parsing stays in the browser, so the parser, its tests and the accuracy check ar
 
 The known limit: an older month that nobody has opened in the last day still takes a few seconds the first time.
 
+**Then the first screen still flashed a loading skeleton.** The data was fast, but the page asked for it one step at a time: download the page, then the app's code, then run the code, and only then request the jobs. The skeleton filled that gap and made the app look slower than it was. Two changes:
+
+- **Request the jobs from the page's HTML.** A three-line script in [index.html](index.html) starts the request as soon as the page arrives, while the app's code is still downloading. The app uses that response instead of asking again, and makes a normal request if the early one failed.
+- **Wait 400 ms before showing a skeleton.** On a normal load the page goes from the top bar to every card at once (about 0.4 s in a local test), with no skeleton. Only a slow connection sees one, and it now reads “This month's jobs” rather than “Loading…”.
+
 ## Turning free text into data
 
 HN posts have no schema — the first line is usually `Company | Role | Location | Remote`, but not always.

@@ -94,7 +94,7 @@ function Toolbar(props: Props) {
           onChange={e => e.target.value === PASTE ? setPasting(true) : onLoadThread(Number(e.target.value))}
           className={`${input} cursor-pointer w-full sm:w-44`}
         >
-          {threadId === null && <option value="">Loading…</option>}
+          {threadId === null && <option value="">This month</option>}
           {threadId !== null && !loadedIsListed && <option value={threadId}>{threadTitle}</option>}
           {threads.map(t => <option key={t.id} value={t.id}>{monthLabel(t.title)}</option>)}
           <option value={PASTE}>Paste a thread link…</option>

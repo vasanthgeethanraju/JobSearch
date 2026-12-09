@@ -38,6 +38,22 @@ describe('fetchLatest', () => {
     expect(thread?.jobs[0].company).toBe('Acme')
   })
 
+  it('uses the request index.html started early, instead of asking again', async () => {
+    const fetchMock = fakeFetch({})
+    window.firstJobs = Promise.resolve(json({ threads: [], thread: { id: 100, title: SEARCH.hits[0].title, posts: [POST] } }))
+    const { thread } = await fetchLatest()
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(thread?.jobs[0].company).toBe('Acme')
+    expect(window.firstJobs).toBeUndefined() // used once only
+  })
+
+  it('asks again if the early request failed', async () => {
+    const fetchMock = fakeFetch({ '/api/jobs': () => json({ threads: [], thread: null }) })
+    window.firstJobs = Promise.resolve(null)
+    await fetchLatest()
+    expect(urls(fetchMock)).toEqual(['/api/jobs'])
+  })
+
   it('falls back to HN when the endpoint is missing (plain `vite` dev serves the app page instead)', async () => {
     const fetchMock = fakeFetch({ '/api/jobs': html, search_by_date: () => json(SEARCH), 'items/100': () => json(THREAD_ITEM) })
     const { thread } = await fetchLatest()

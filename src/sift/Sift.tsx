@@ -19,6 +19,10 @@ import { monthLabel } from './format'
 
 const VIEWS: StatusView[] = ['New', 'Applied', 'All']
 
+// Most loads finish well within this, so the page goes straight from blank to complete.
+// Only a slow load shows the skeleton, so nobody stares at a blank page for long.
+const SKELETON_AFTER_MS = 400
+
 const isTyping = (target: EventTarget | null) =>
   target instanceof HTMLElement && (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable)
 
@@ -28,6 +32,8 @@ function Sift() {
   const [title, setTitle] = useState('')
   const [jobs, setJobs] = useState<HNJob[]>([])
   const [loading, setLoading] = useState(true)
+  const [slow, setSlow] = useState(false) // still loading after SKELETON_AFTER_MS
+  const [switchingTo, setSwitchingTo] = useState<number | null>(null) // the month being loaded, shown in the dropdown right away
   const [error, setError] = useState('')
   const [search, setSearch] = useState('')
   const [filtersOpen, setFiltersOpen] = useState(false)
@@ -51,16 +57,29 @@ function Sift() {
     setDrawerOpen(false)
   }
 
+  function doneLoading() {
+    setLoading(false)
+    setSlow(false)
+    setSwitchingTo(null)
+  }
+
+  useEffect(() => {
+    if (!loading) return
+    const timer = setTimeout(() => setSlow(true), SKELETON_AFTER_MS)
+    return () => clearTimeout(timer)
+  }, [loading])
+
   async function loadThread(id: number) {
     const request = ++latestRequest.current
     // Already loaded this visit (or preloaded): switch with no loading state
     const ready = loadedThread(id)
     if (ready) {
       setError('')
-      setLoading(false)
+      doneLoading()
       return showThread(ready)
     }
     setLoading(true)
+    setSwitchingTo(id)
     setError('')
     try {
       const result = await fetchThreadJobs(id)
@@ -69,7 +88,7 @@ function Sift() {
     } catch (e) {
       if (request === latestRequest.current) setError(e instanceof Error ? e.message : String(e))
     } finally {
-      if (request === latestRequest.current) setLoading(false)
+      if (request === latestRequest.current) doneLoading()
     }
   }
 
@@ -90,7 +109,7 @@ function Sift() {
         setError(e instanceof Error ? e.message : String(e))
       })
       .finally(() => {
-        if (!cancelled && request === latestRequest.current) setLoading(false)
+        if (!cancelled && request === latestRequest.current) doneLoading()
       })
     return () => { cancelled = true }
   }, [])
@@ -197,8 +216,14 @@ function Sift() {
     return () => window.removeEventListener('keydown', onKey)
   })
 
+  // The month picked in the dropdown, while it loads. A pasted thread that isn't in the list has no name yet,
+  // so the dropdown keeps showing the current one until it arrives.
+  const switchingToListed = threads.find(t => t.id === switchingTo)
+
+  const shownMonth = switchingToListed ? monthLabel(switchingToListed.title) : month
+
   const headline = loading
-    ? 'Loading this month’s jobs…'
+    ? threadId === null ? 'This month’s jobs' : switchingToListed ? `Jobs in ${monthLabel(switchingToListed.title)}` : 'Jobs in this thread'
     : newCount > 0
       ? `${newCount} new job${newCount === 1 ? '' : 's'} since your last visit`
       : activeFilterCount(filters) > 0 || search.trim()
@@ -217,94 +242,99 @@ function Sift() {
     />
   )
 
+  // First visit, first fraction of a second: just the top bar, then the whole page at once
+  const waitingForFirstLoad = loading && threadId === null && !slow && !error
+
   return (
     <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100">
       <Header active="jobs" appliedCount={Object.values(statuses).filter(s => s.status === 'applied').length} />
 
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:py-8 flex flex-col gap-5">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{headline}</h1>
-          {/* One line for first-time visitors; the month and post count are in the toolbar and the tabs below */}
-          <p className={`mt-1 text-sm ${muted}`}>
-            Every post from Hacker News “Who is hiring?”{month ? `, ${month}` : ''}, as cards
-          </p>
-        </div>
+      {!waitingForFirstLoad && <>
+        <main className="mx-auto max-w-7xl px-4 py-6 sm:py-8 flex flex-col gap-5">
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight">{headline}</h1>
+            {/* One line for first-time visitors; the month and post count are in the toolbar and the tabs below */}
+            <p className={`mt-1 text-sm ${muted}`}>
+              Every post from Hacker News “Who is hiring?”{shownMonth ? `, ${shownMonth}` : ''}, as cards
+            </p>
+          </div>
 
-        <Toolbar
-          threads={threads}
-          threadId={threadId}
-          threadTitle={title}
-          onLoadThread={loadThread}
-          onError={setError}
-          search={search}
-          onSearch={setSearch}
-          searchRef={searchRef}
-          filters={filters}
-          onFilters={updateFilters}
-          onResetFilters={clearFilters}
-          filtersOpen={filtersOpen}
-          onFiltersOpen={setFiltersOpen}
-        />
-        <ActiveFilters filters={filters} onFilters={updateFilters} onClear={clearFilters} />
+          <Toolbar
+            threads={threads}
+            threadId={switchingToListed?.id ?? threadId}
+            threadTitle={title}
+            onLoadThread={loadThread}
+            onError={setError}
+            search={search}
+            onSearch={setSearch}
+            searchRef={searchRef}
+            filters={filters}
+            onFilters={updateFilters}
+            onResetFilters={clearFilters}
+            filtersOpen={filtersOpen}
+            onFiltersOpen={setFiltersOpen}
+          />
+          <ActiveFilters filters={filters} onFilters={updateFilters} onClear={clearFilters} />
 
-        {/* On error show only the message — the previous thread stays loaded and returns once it's cleared */}
-        {error ? (
-          <p className="rounded-lg border border-red-200 dark:border-red-500/30 bg-red-50 dark:bg-red-500/10 px-4 py-3 text-sm text-red-700 dark:text-red-300">
-            {error}
-          </p>
-        ) : (
-          <>
-            <div className="flex flex-wrap items-end justify-between gap-3 border-b border-zinc-200 dark:border-zinc-800">
-              <div className="flex gap-6">
-                {VIEWS.map(view => (
-                  <button
-                    key={view}
-                    onClick={() => updateFilters({ view })}
-                    className={`cursor-pointer -mb-px border-b-2 pb-2.5 text-sm font-medium transition-colors ${
-                      filters.view === view
-                        ? 'border-brand'
-                        : `border-transparent ${muted} hover:text-zinc-900 dark:hover:text-zinc-100`
-                    }`}
-                  >
-                    {view}
-                    <span className="ml-1.5 px-1.5 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-xs">{loading ? '–' : viewCount(view)}</span>
-                  </button>
-                ))}
+          {/* On error show only the message — the previous thread stays loaded and returns once it's cleared */}
+          {error ? (
+            <p className="rounded-lg border border-red-200 dark:border-red-500/30 bg-red-50 dark:bg-red-500/10 px-4 py-3 text-sm text-red-700 dark:text-red-300">
+              {error}
+            </p>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-end justify-between gap-3 border-b border-zinc-200 dark:border-zinc-800">
+                <div className="flex gap-6">
+                  {VIEWS.map(view => (
+                    <button
+                      key={view}
+                      onClick={() => updateFilters({ view })}
+                      className={`cursor-pointer -mb-px border-b-2 pb-2.5 text-sm font-medium transition-colors ${
+                        filters.view === view
+                          ? 'border-brand'
+                          : `border-transparent ${muted} hover:text-zinc-900 dark:hover:text-zinc-100`
+                      }`}
+                    >
+                      {view}
+                      {!loading && <span className="ml-1.5 px-1.5 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-xs">{viewCount(view)}</span>}
+                    </button>
+                  ))}
+                </div>
+                <div className={`flex items-center gap-4 pb-2.5 text-xs ${muted}`}>
+                  {!loading && <span>{matching.length} of {jobs.length} posts match</span>}
+                  {!loading && filters.view === 'New' && shown.length > 0 && (
+                    <button onClick={markAllSeen} className="cursor-pointer flex items-center gap-1 hover:text-zinc-900 dark:hover:text-zinc-100">
+                      <CheckCheck size={14} /> Mark all {shown.length} seen
+                    </button>
+                  )}
+                </div>
               </div>
-              <div className={`flex items-center gap-4 pb-2.5 text-xs ${muted}`}>
-                {!loading && <span>{matching.length} of {jobs.length} posts match</span>}
-                {filters.view === 'New' && shown.length > 0 && (
-                  <button onClick={markAllSeen} className="cursor-pointer flex items-center gap-1 hover:text-zinc-900 dark:hover:text-zinc-100">
-                    <CheckCheck size={14} /> Mark all {shown.length} seen
-                  </button>
-                )}
-              </div>
-            </div>
 
-            {loading ? (
-              <JobGridSkeleton />
-            ) : shown.length === 0 ? (
-              <div className={`${surface} rounded-xl p-10 flex flex-col items-center gap-2 text-center`}>
-                <Inbox size={28} className={muted} />
-                <p className="font-medium">{filters.view === 'New' ? 'You’re all caught up' : 'Nothing here yet'}</p>
-                <p className={`text-sm ${muted}`}>
-                  {filters.view === 'New' ? 'New posts show up here as companies add them to the thread.' : 'Try another tab or loosen your filters.'}
-                </p>
-              </div>
-            ) : (
-              <JobGrid
-                jobs={shown}
-                selectedId={selected?.id}
-                isNew={isNew}
-                statusOf={job => statuses[job.id]?.status}
-                onOpen={openJob}
-                onToggleStatus={toggleStatus}
-              />
-            )}
-          </>
-        )}
-      </main>
-      <Footer />
+              {loading ? (
+                slow && <JobGridSkeleton />
+              ) : shown.length === 0 ? (
+                <div className={`${surface} rounded-xl p-10 flex flex-col items-center gap-2 text-center`}>
+                  <Inbox size={28} className={muted} />
+                  <p className="font-medium">{filters.view === 'New' ? 'You’re all caught up' : 'Nothing here yet'}</p>
+                  <p className={`text-sm ${muted}`}>
+                    {filters.view === 'New' ? 'New posts show up here as companies add them to the thread.' : 'Try another tab or loosen your filters.'}
+                  </p>
+                </div>
+              ) : (
+                <JobGrid
+                  jobs={shown}
+                  selectedId={selected?.id}
+                  isNew={isNew}
+                  statusOf={job => statuses[job.id]?.status}
+                  onOpen={openJob}
+                  onToggleStatus={toggleStatus}
+                />
+              )}
+            </>
+          )}
+        </main>
+        <Footer />
+      </>}
 
       <Drawer open={drawerOpen && !!selected} onClose={() => setDrawerOpen(false)}>
         {detail}

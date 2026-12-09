@@ -15,12 +15,25 @@ const parsePosts = (posts: AlgoliaComment[]) => posts.map(parseJob).filter((job)
 
 class ThreadNotFound extends Error {}
 
+declare global {
+  // Started by a script in index.html before the app loads (see there)
+  interface Window { firstJobs?: Promise<Response | null> }
+}
+
+// The early request can only be read once, so hand it out once
+function takeFirstJobs(): Promise<Response | null> | undefined {
+  const early = window.firstJobs
+  delete window.firstJobs
+  return early
+}
+
 // Fast path: our own endpoint (api/jobs.ts), cached on Vercel's CDN.
 // Returns null when it isn't there (plain `vite` dev) or fails, so the caller can go to HN directly.
 // A clear "no such thread" answer is passed on as an error instead, since HN would say the same.
 async function fromCache(threadId?: number): Promise<ApiResponse | null> {
   try {
-    const response = await fetch(threadId === undefined ? '/api/jobs' : `/api/jobs?thread=${threadId}`)
+    const early = threadId === undefined ? await takeFirstJobs() : undefined
+    const response = early ?? await fetch(threadId === undefined ? '/api/jobs' : `/api/jobs?thread=${threadId}`)
     const isJson = response.headers.get('content-type')?.includes('application/json')
     if (!isJson) return null
     const body = await response.json()
