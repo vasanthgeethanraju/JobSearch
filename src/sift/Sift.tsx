@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { CheckCheck, Inbox } from 'lucide-react'
-import { fetchHiringThreads, fetchThreadJobs } from '../hn/hnApi'
+import { fetchLatest, fetchThreadJobs } from '../hn/hnApi'
+import type { ThreadJobs } from '../hn/hnApi'
 import { DEFAULT_FILTERS, activeFilterCount, filterJobs, matchesView, sortJobs } from '../hn/filters'
 import type { Filters, JobStatus, StatusView } from '../hn/filters'
 import { useStoredState } from '../hn/useStoredState'
@@ -42,6 +43,14 @@ function Sift() {
   // (or React running effects twice in dev) must not let an older response win
   const latestRequest = useRef(0)
 
+  function showThread(thread: ThreadJobs) {
+    setTitle(thread.title)
+    setJobs(thread.jobs)
+    setThreadId(thread.id)
+    setSelectedId(null)
+    setDrawerOpen(false)
+  }
+
   async function loadThread(id: number) {
     const request = ++latestRequest.current
     setLoading(true)
@@ -49,11 +58,7 @@ function Sift() {
     try {
       const result = await fetchThreadJobs(id)
       if (request !== latestRequest.current) return
-      setTitle(result.title)
-      setJobs(result.jobs)
-      setThreadId(id)
-      setSelectedId(null)
-      setDrawerOpen(false)
+      showThread(result)
     } catch (e) {
       if (request === latestRequest.current) setError(e instanceof Error ? e.message : String(e))
     } finally {
@@ -61,20 +66,22 @@ function Sift() {
     }
   }
 
-  // On open, find the latest "Who is hiring?" thread and load it
+  // On open, load the month list and the latest "Who is hiring?" thread together
   useEffect(() => {
     let cancelled = false
-    fetchHiringThreads()
-      .then(found => {
-        if (cancelled) return
-        setThreads(found)
-        if (found.length > 0) loadThread(found[0].id)
-        else setLoading(false)
+    const request = ++latestRequest.current
+    fetchLatest()
+      .then(({ threads, thread }) => {
+        if (cancelled || request !== latestRequest.current) return
+        setThreads(threads)
+        if (thread) showThread(thread)
       })
       .catch(e => {
-        if (cancelled) return
+        if (cancelled || request !== latestRequest.current) return
         setError(e instanceof Error ? e.message : String(e))
-        setLoading(false)
+      })
+      .finally(() => {
+        if (!cancelled && request === latestRequest.current) setLoading(false)
       })
     return () => { cancelled = true }
   }, [])
@@ -187,7 +194,7 @@ function Sift() {
       ? `${newCount} new job${newCount === 1 ? '' : 's'} since your last visit`
       : activeFilterCount(filters) > 0 || search.trim()
         ? `${matching.length} job${matching.length === 1 ? ' matches' : 's match'} your filters`
-        : `${matching.length} job${matching.length === 1 ? '' : 's'} this month`
+        : `${matching.length} job${matching.length === 1 ? '' : 's'} ${threads[0]?.id === threadId ? 'this month' : `in ${month}`}`
 
   const detail = selected && (
     <JobDetail

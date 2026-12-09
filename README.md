@@ -43,20 +43,35 @@
 
 ## How it works
 
-No backend. The browser talks to the public Hacker News Algolia API, and everything you do is stored in your own browser.
+No database and no accounts. One small cached endpoint fetches posts from the public Hacker News API; parsing, filtering and everything you do happen in your own browser.
 
 ```mermaid
 flowchart LR
-  A["HN Algolia API<br/>one request per thread"] --> B["Parser<br/>header fields · emails · salary · location · stack"]
+  H["HN Algolia API"] --> A["/api/jobs<br/>Vercel Function, cached on the CDN"]
+  A --> B["Parser (in the browser)<br/>header fields · emails · salary · location · stack"]
+  H -. "fallback if /api is unavailable" .-> B
   B --> C["Filters + sort"]
   C --> D["Card grid + drawer"]
   D -- "mark applied" --> E[("localStorage<br/>status + job snapshot")]
   E --> F["Tracker"]
 ```
 
-- **One request per month.** `hn.algolia.com/api/v1/items/<id>` returns the whole comment tree; only top-level comments are job posts.
+- **One request per page load.** [`/api/jobs`](api/jobs.ts) returns the month list and the newest thread's job posts together; switching months is one more request. Only top-level comments are job posts, so replies are dropped on the server.
 - **Applications keep a snapshot.** Marking a job applied saves its key details, so the tracker still works after that month's thread is gone. Older entries are back-filled automatically when their thread is opened.
 - **Race-safe loading.** Only the most recent thread request may update the page, so switching months quickly never shows stale data.
+
+## Making it load fast
+
+After deploying, I noticed the first screen sat on “Loading this month's jobs…” for a few seconds. Measured on the live site, cards took **2.1–4.6 s** to appear. Parsing all 188 posts took about 20 ms, so the time was all network: two requests to the HN Algolia API, one after the other — first to find the latest “Who is hiring?” thread (1–2.7 s), then to download it (0.7–1.7 s, 366 KB, uncompressed).
+
+The fix is a small [Vercel Function](api/jobs.ts) in front of HN:
+
+- **One request instead of two in a row.** The function fetches the month list and the newest thread on the server and returns both.
+- **Cached on Vercel's CDN** (`s-maxage=900, stale-while-revalidate`). Visitors get a copy from a nearby edge location instead of waiting on HN; after 15 minutes the CDN keeps serving it while refreshing in the background, so nobody waits for the refresh. Failures are never cached.
+- **Smaller download.** Only top-level posts and the four fields the parser reads are sent, compressed: **366 KB → 94 KB**.
+- **Still works if it doesn't.** If the endpoint is unavailable, the app falls back to calling HN directly, as before. It only serves “Who is hiring?” threads, so it isn't an open HN proxy; any other pasted thread link loads straight from HN.
+
+Parsing stays in the browser, so the parser, its tests and the accuracy check are unchanged. In a local browser test with the endpoint's real response, cards appeared after one request in 0.44 s, even in the slower development build.
 
 ## Turning free text into data
 
@@ -123,14 +138,14 @@ I also built an AI match step that scores each post 0–10 against my resume, wi
 
 ## Tech stack
 
-React 19 · TypeScript · Vite · Tailwind CSS v4 · lucide icons · Geist font · Hacker News Algolia API · deployed on Vercel.
+React 19 · TypeScript · Vite · Tailwind CSS v4 · lucide icons · Geist font · Vitest · Hacker News Algolia API · Vercel (static site + one CDN-cached function) · GitHub Actions.
 
 ## Run it locally
 
 ```bash
 npm install
-npm run dev     # http://localhost:5050
-npm test        # 74 tests: parser edge cases, filters, and the accuracy check
+npm run dev     # http://localhost:5050 (no /api here, so it loads straight from HN)
+npm test        # 102 tests: parser edge cases, filters, the accuracy check, the API endpoint and its fallback
 ```
 
 GitHub Actions runs lint, tests and the production build on every push.
@@ -139,7 +154,7 @@ Routes: `/` jobs · `/tracker` applications · `/gjs` my older job-board search 
 
 ## Privacy
 
-There's no server and no account. Your filters, Seen / Applied states, notes and tracker live in your browser's localStorage, and the only network requests go to the public HN API (plus Gmail when you click “Email to apply”).
+There's no account and no database. Your filters, Seen / Applied states, notes and tracker live in your browser's localStorage. The only network requests are for public HN posts — through `/api/jobs`, which sees nothing about you, or straight from the HN API — plus Gmail when you click “Email to apply”.
 
 ## Roadmap
 
