@@ -1,4 +1,4 @@
-import { ListFilter, Monitor, Moon, Sun } from 'lucide-react'
+import { BriefcaseBusiness, Monitor, Moon, Sun } from 'lucide-react'
 import { muted } from './ui'
 import { APP_NAME } from './brand'
 import { useTheme } from './hooks'
@@ -35,7 +35,7 @@ function Header({ active, appliedCount }: Props) {
       <div className="mx-auto max-w-7xl h-14 px-4 flex items-center gap-4 sm:gap-8">
         <a href="/" aria-label={APP_NAME} className="shrink-0 flex items-center gap-2 font-semibold tracking-tight whitespace-nowrap">
           <span className="grid place-items-center size-7 rounded-lg bg-brand text-brand-fg">
-            <ListFilter size={16} strokeWidth={2.5} />
+            <BriefcaseBusiness size={16} strokeWidth={2.25} />
           </span>
           {/* Phones show just the logo — the full name doesn't fit next to the nav */}
           <span className="hidden sm:inline">{APP_NAME}</span>

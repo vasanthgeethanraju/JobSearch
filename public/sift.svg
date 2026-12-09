@@ -1,4 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
   <rect width="32" height="32" rx="8" fill="#10c6c6"/>
-  <path d="M9 11h14M11.5 16h9M14 21h4" stroke="#14181f" stroke-width="2.5" stroke-linecap="round"/>
+  <!-- lucide "briefcase-business", scaled to 20px and centered -->
+  <g transform="translate(6 6) scale(0.8333)" fill="none" stroke="#14181f" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 12h.01"/>
+    <path d="M16 6V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/>
+    <path d="M22 13a18.15 18.15 0 0 1-20 0"/>
+    <rect width="20" height="14" x="2" y="6" rx="2"/>
+  </g>
 </svg>
