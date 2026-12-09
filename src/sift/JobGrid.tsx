@@ -1,9 +1,10 @@
 import { useEffect, useRef } from 'react'
 import type { MouseEvent } from 'react'
 import { Banknote, Briefcase, CircleCheck, ExternalLink, Eye, Mail, MapPin } from 'lucide-react'
+import { snippetAround, splitByMatches } from '../hn/filters'
 import type { JobStatus } from '../hn/filters'
 import type { HNJob } from '../hn/types'
-import { Chip, muted, surface } from './ui'
+import { Chip, Highlight, muted, surface } from './ui'
 import { cardTitles, gmailComposeUrl, shortDate, workTypeLabel } from './format'
 
 const MAX_CHIPS = 4
@@ -28,15 +29,19 @@ interface CardProps {
   selected: boolean
   isNew: boolean
   status: JobStatus | undefined
+  highlight: RegExp | null
   onOpen: () => void
   onToggleSeen: () => void
   onToggleApplied: () => void
 }
 
-function JobCard({ job, selected, isNew, status, onOpen, onToggleSeen, onToggleApplied }: CardProps) {
+function JobCard({ job, selected, isNew, status, highlight, onOpen, onToggleSeen, onToggleApplied }: CardProps) {
   const ref = useRef<HTMLDivElement>(null)
   const email = job.emails[0]
   const titles = cardTitles(job)
+  // If the match isn't in the title, show where it is in the post
+  const matchInTitles = highlight !== null && splitByMatches(`${titles.title}\n${titles.subtitle}`, highlight).some(part => part.match)
+  const snippet = matchInTitles ? null : snippetAround(job.text, highlight)
 
   // Keyboard focus follows the selection (so Enter opens the card j/k landed on) and keeps it in view
   useEffect(() => {
@@ -60,8 +65,8 @@ function JobCard({ job, selected, isNew, status, onOpen, onToggleSeen, onToggleA
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="font-semibold truncate">{titles.title}</h3>
-          <p className={`text-sm line-clamp-1 ${job.company ? 'text-zinc-600 dark:text-zinc-300' : `italic ${muted}`}`}>{titles.subtitle}</p>
+          <h3 className="font-semibold truncate"><Highlight text={titles.title} pattern={highlight} /></h3>
+          <p className={`text-sm line-clamp-1 ${job.company ? 'text-zinc-600 dark:text-zinc-300' : `italic ${muted}`}`}><Highlight text={titles.subtitle} pattern={highlight} /></p>
         </div>
         <span className={`shrink-0 flex items-center gap-1.5 font-mono text-xs ${muted}`}>
           {isNew && <span title="New since your last visit" className="size-2 rounded-full bg-brand-accent" />}
@@ -70,6 +75,12 @@ function JobCard({ job, selected, isNew, status, onOpen, onToggleSeen, onToggleA
       </div>
 
       <JobMeta job={job} />
+
+      {snippet && (
+        <p className={`text-xs leading-relaxed line-clamp-2 ${muted}`}>
+          <Highlight text={snippet} pattern={highlight} />
+        </p>
+      )}
 
       {job.tech.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
@@ -154,11 +165,12 @@ interface Props {
   selectedId: number | undefined
   isNew: (job: HNJob) => boolean
   statusOf: (job: HNJob) => JobStatus | undefined
+  highlight: RegExp | null
   onOpen: (id: number) => void
   onToggleStatus: (job: HNJob, status: JobStatus) => void
 }
 
-function JobGrid({ jobs, selectedId, isNew, statusOf, onOpen, onToggleStatus }: Props) {
+function JobGrid({ jobs, selectedId, isNew, statusOf, highlight, onOpen, onToggleStatus }: Props) {
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
       {jobs.map(job => (
@@ -168,6 +180,7 @@ function JobGrid({ jobs, selectedId, isNew, statusOf, onOpen, onToggleStatus }: 
           selected={job.id === selectedId}
           isNew={isNew(job)}
           status={statusOf(job)}
+          highlight={highlight}
           onOpen={() => onOpen(job.id)}
           onToggleSeen={() => onToggleStatus(job, 'seen')}
           onToggleApplied={() => onToggleStatus(job, 'applied')}

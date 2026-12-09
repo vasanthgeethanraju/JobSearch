@@ -2,7 +2,7 @@ import { Building2, Check, CircleCheck, Clock, Copy, ExternalLink, Eye, Mail, X 
 import type { StatusEntry } from './statuses'
 import type { HNJob } from '../hn/types'
 import { JobMeta } from './JobGrid'
-import { Chip, Kbd, muted, primaryButton, secondaryButton } from './ui'
+import { Chip, Highlight, Kbd, muted, primaryButton, secondaryButton } from './ui'
 import { NO_COMPANY, gmailComposeUrl, hostname, roleLabel, shortDate } from './format'
 
 // Copy is the main action; Gmail opens a pre-filled compose window
@@ -30,13 +30,14 @@ interface Props {
   job: HNJob
   status: StatusEntry | undefined
   copiedEmail: string | null
+  highlight: RegExp | null
   onCopy: (email: string) => void
   onToggleSeen: () => void
   onToggleApplied: () => void
   onClose: () => void
 }
 
-function JobDetail({ job, status, copiedEmail, onCopy, onToggleSeen, onToggleApplied, onClose }: Props) {
+function JobDetail({ job, status, copiedEmail, highlight, onCopy, onToggleSeen, onToggleApplied, onClose }: Props) {
   const [primaryEmail, ...otherEmails] = job.emails
   const applied = status?.status === 'applied'
   const seen = status?.status === 'seen'
@@ -138,7 +139,7 @@ function JobDetail({ job, status, copiedEmail, onCopy, onToggleSeen, onToggleApp
         )}
 
         <div className="whitespace-pre-line text-sm leading-relaxed text-zinc-700 dark:text-zinc-300 break-words">
-          {job.text}
+          <Highlight text={job.text} pattern={highlight} />
         </div>
 
         {job.links.length > 0 && (

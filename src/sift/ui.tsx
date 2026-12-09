@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { splitByMatches } from '../hn/filters'
 
 // Zinc neutrals + brand colors (see index.css), shared across the Sift components
 export const surface = 'bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800'
@@ -35,5 +36,14 @@ export function Kbd({ children }: { children: ReactNode }) {
     <kbd className="inline-flex items-center justify-center min-w-5 h-5 px-1 rounded border border-zinc-200 dark:border-zinc-700 font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
       {children}
     </kbd>
+  )
+}
+
+// Marks the words that made a job match the search, keywords or role filters
+export function Highlight({ text, pattern }: { text: string; pattern: RegExp | null }) {
+  return splitByMatches(text, pattern).map((part, i) =>
+    part.match
+      ? <mark key={i} className="rounded-sm bg-amber-200/80 dark:bg-amber-400/30 text-inherit">{part.text}</mark>
+      : part.text,
   )
 }

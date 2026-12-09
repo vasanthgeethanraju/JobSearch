@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CheckCheck, Inbox } from 'lucide-react'
 import { fetchLatest, fetchThreadJobs, loadedThread, preloadThreads } from '../hn/hnApi'
 import type { ThreadJobs } from '../hn/hnApi'
-import { DEFAULT_FILTERS, activeFilterCount, filterJobs, matchesView, sortJobs } from '../hn/filters'
+import { DEFAULT_FILTERS, activeFilterCount, filterJobs, matchPattern, matchesView, sortJobs } from '../hn/filters'
 import type { Filters, JobStatus, StatusView } from '../hn/filters'
 import { useStoredState } from '../hn/useStoredState'
 import type { HNJob, HNThread } from '../hn/types'
@@ -16,6 +16,7 @@ import Drawer from './Drawer'
 import JobDetail from './JobDetail'
 import { muted, surface } from './ui'
 import { monthLabel } from './format'
+import { fromQuery, toQuery } from './urlState'
 
 const VIEWS: StatusView[] = ['New', 'Applied', 'All']
 
@@ -35,12 +36,14 @@ function Sift() {
   const [slow, setSlow] = useState(false) // still loading after SKELETON_AFTER_MS
   const [switchingTo, setSwitchingTo] = useState<number | null>(null) // the month being loaded, shown in the dropdown right away
   const [error, setError] = useState('')
-  const [search, setSearch] = useState('')
+  // A shared link (?q=react&work=remote…) replaces the saved filters; the New / Applied tab stays the viewer's own
+  const [fromUrl] = useState(() => fromQuery(window.location.search))
+  const [search, setSearch] = useState(fromUrl?.search ?? '')
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [selectedId, setSelectedId] = useState<number | null>(null) // highlighted card (click or j/k)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [copiedEmail, setCopiedEmail] = useState<string | null>(null)
-  const [filters, setFilters] = useStoredState<Filters>('hnFilters', DEFAULT_FILTERS)
+  const [filters, setFilters] = useStoredState<Filters>('hnFilters', DEFAULT_FILTERS, fromUrl ? saved => ({ ...saved, ...fromUrl.filters }) : undefined)
   const [statuses, setStatuses] = useStoredState<Record<number, StatusEntry>>(STATUS_KEY, initialStatuses())
   const [prevVisit] = useState(previousVisit)
   const searchRef = useRef<HTMLInputElement>(null)
@@ -97,10 +100,14 @@ function Sift() {
     let cancelled = false
     const request = ++latestRequest.current
     fetchLatest()
-      .then(({ threads, thread }) => {
+      .then(async ({ threads, thread }) => {
         if (cancelled || request !== latestRequest.current) return
         setThreads(threads)
-        if (thread) showThread(thread)
+        // A shared link to another month: load that one before showing anything (the latest if it fails)
+        const linked = fromUrl?.threadId
+        const shown = linked && linked !== thread?.id ? await fetchThreadJobs(linked).catch(() => thread) : thread
+        if (cancelled || request !== latestRequest.current) return
+        if (shown) showThread(shown)
         // Most people who switch months go back one or two, so have those ready — after the cards are on screen
         setTimeout(() => preloadThreads(threads.slice(1, 3).map(t => t.id)), 500)
       })
@@ -112,7 +119,7 @@ function Sift() {
         if (!cancelled && request === latestRequest.current) doneLoading()
       })
     return () => { cancelled = true }
-  }, [])
+  }, [fromUrl]) // fromUrl never changes, so this still runs once
 
   const month = title ? monthLabel(title) : ''
 
@@ -131,6 +138,15 @@ function Sift() {
   const clearFilters = () => setFilters(prev => ({ ...DEFAULT_FILTERS, view: prev.view, sort: prev.sort }))
 
   const matching = filterJobs(jobs, filters, search)
+  const highlight = useMemo(() => matchPattern(filters, search), [filters, search])
+
+  // Keep the address bar in sync, so copying it shares this exact search. replaceState, so Back isn't flooded.
+  // The month is only included when it isn't the latest; before the first load, a linked month is kept.
+  useEffect(() => {
+    const thread = threadId === null ? fromUrl?.threadId ?? null : threadId !== threads[0]?.id ? threadId : null
+    const url = `${window.location.pathname}${toQuery({ filters, search, threadId: thread })}`
+    if (url !== `${window.location.pathname}${window.location.search}`) history.replaceState(history.state, '', url)
+  }, [filters, search, threadId, threads, fromUrl])
   const shown = sortJobs(matching, filters.sort).filter(job => matchesView(statuses[job.id]?.status, filters.view))
   const viewCount = (view: StatusView) => matching.filter(job => matchesView(statuses[job.id]?.status, view)).length
   const isNew = (job: HNJob) => !!prevVisit && job.postedAt > prevVisit && !statuses[job.id]
@@ -235,6 +251,7 @@ function Sift() {
       job={selected}
       status={statuses[selected.id]}
       copiedEmail={copiedEmail}
+      highlight={highlight}
       onCopy={copyEmail}
       onToggleSeen={() => toggleStatus(selected, 'seen')}
       onToggleApplied={() => toggleStatus(selected, 'applied')}
@@ -327,6 +344,7 @@ function Sift() {
                   isNew={isNew}
                   statusOf={job => statuses[job.id]?.status}
                   onOpen={openJob}
+                  highlight={highlight}
                   onToggleStatus={toggleStatus}
                 />
               )}

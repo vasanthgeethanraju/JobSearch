@@ -90,3 +90,53 @@ export function sortJobs(jobs: HNJob[], sort: SortOrder): HNJob[] {
     (a.company ?? '').localeCompare(b.company ?? '', undefined, { sensitivity: 'base' }))
   return sorted
 }
+
+const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+// Everything that can make a post match — search, keywords and role presets — as one pattern,
+// so the UI can highlight why each job is in the list. Null when nothing is being matched.
+export function matchPattern(filters: Filters, search: string): RegExp | null {
+  const parts = [
+    ...[search.trim(), ...parseKeywords(filters.keywords)].filter(Boolean).map(escapeRegExp),
+    ...filters.presets.map(p => `(?:${ROLE_PRESETS[p].source})`),
+  ]
+  return parts.length ? new RegExp(parts.join('|'), 'gi') : null
+}
+
+export interface Segment { text: string; match: boolean }
+
+// Splits text into matched and unmatched pieces, for wrapping the matches in <mark>
+export function splitByMatches(text: string, pattern: RegExp | null): Segment[] {
+  if (!pattern) return [{ text, match: false }]
+  const segments: Segment[] = []
+  let last = 0
+  for (const m of text.matchAll(pattern)) {
+    if (!m[0]) continue
+    if (m.index > last) segments.push({ text: text.slice(last, m.index), match: false })
+    segments.push({ text: m[0], match: true })
+    last = m.index + m[0].length
+  }
+  if (last < text.length) segments.push({ text: text.slice(last), match: false })
+  return segments
+}
+
+// A short excerpt around the first match, for cards where the match is only in the post's body
+export function snippetAround(text: string, pattern: RegExp | null, radius = 60): string | null {
+  if (!pattern) return null
+  const m = text.matchAll(pattern).next().value
+  if (!m) return null
+  const flat = (s: string) => s.replace(/\s+/g, ' ')
+  const matchEnd = m.index + m[0].length
+  let start = Math.max(0, m.index - radius)
+  let end = Math.min(text.length, matchEnd + radius)
+  // Don't cut words in half
+  if (start > 0 && !/\s/.test(text[start - 1])) {
+    const space = text.slice(start, m.index).search(/\s/)
+    if (space >= 0) start += space + 1
+  }
+  if (end < text.length) {
+    const space = text.slice(matchEnd, end).search(/\s\S*$/)
+    if (space >= 0) end = matchEnd + space
+  }
+  return `${start > 0 ? '…' : ''}${flat(text.slice(start, end)).trim()}${end < text.length ? '…' : ''}`
+}

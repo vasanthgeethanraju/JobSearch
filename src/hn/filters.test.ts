@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_FILTERS, activeFilterCount, filterJobs, matchedPresets, sortJobs } from './filters'
+import { DEFAULT_FILTERS, activeFilterCount, filterJobs, matchPattern, matchedPresets, snippetAround, sortJobs, splitByMatches } from './filters'
 import type { Filters } from './filters'
 import type { HNJob } from './types'
 
@@ -62,5 +62,31 @@ describe('posts without a company name', () => {
   it('sort last in Company A–Z', () => {
     const jobs = [job({ id: 1, company: null }), job({ id: 2, company: 'Zed' }), job({ id: 3, company: 'acme' })]
     expect(sortJobs(jobs, 'Company A–Z').map(j => j.id)).toEqual([3, 2, 1])
+  })
+})
+
+describe('highlighting why a job matched', () => {
+  const filters = { ...DEFAULT_FILTERS, keywords: 'design systems', presets: ['Frontend' as const] }
+
+  it('marks search terms, keywords and role presets', () => {
+    const marked = splitByMatches('We use React and design systems. Search: GraphQL.', matchPattern(filters, 'graphql'))
+      .filter(s => s.match).map(s => s.text)
+    expect(marked).toEqual(['React', 'design systems', 'GraphQL'])
+  })
+
+  it('treats search text literally, not as a pattern', () => {
+    expect(splitByMatches('C++ and C# roles', matchPattern(DEFAULT_FILTERS, 'c++')).filter(s => s.match).map(s => s.text)).toEqual(['C++'])
+  })
+
+  it('no pattern when nothing is being matched', () => {
+    expect(matchPattern(DEFAULT_FILTERS, '  ')).toBeNull()
+    expect(splitByMatches('text', null)).toEqual([{ text: 'text', match: false }])
+  })
+
+  it('excerpt around the first match, without cutting words', () => {
+    const text = 'Acme | Engineer | NYC\n\nWe build tools for clinics. Our stack is mostly Elixir with a little Rust, and we deploy on Fly.'
+    const snippet = snippetAround(text, matchPattern(DEFAULT_FILTERS, 'elixir'), 20)
+    expect(snippet).toBe('…Our stack is mostly Elixir with a little…')
+    expect(snippetAround(text, matchPattern(DEFAULT_FILTERS, 'haskell'))).toBeNull()
   })
 })

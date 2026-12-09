@@ -27,6 +27,8 @@
 - **Always the latest thread** — finds the newest “Who is hiring?” post automatically; older months are one click away, or paste any thread link.
 - **Structured cards from free text** — company, role, location, work type, salary range and tech stack, parsed from each post.
 - **Filters that match how people apply** — email-only, Frontend / Full-stack / Backend presets plus your own keywords, Remote / Hybrid / Onsite, search, sort. Active filters show as removable chips, so the count always explains itself. New visitors start with every post; your choices are saved in your browser.
+- **Shareable searches** — filters, search and month are kept in the URL, so a link like [`?q=python&work=remote&role=backend`](https://jobs.vasanthgeethanraju.com/?q=python&work=remote&role=backend) opens that exact view.
+- **See why a job matched** — the words that matched your search, keywords or role filters are highlighted on the card and in the full post. When the match is only in the post's body, the card shows a short excerpt around it.
 - **Only what's new** — a “new since your last visit” count, Seen / Applied states, and “mark all seen” to clear the day's list.
 - **One-click apply** — “Email to apply” opens a pre-filled Gmail draft; the drawer also copies the address or opens the company's careers page.
 - **Application tracker** — every job you mark applied, across months: stages (Applied → Replied → Interviewing → Offer / Rejected), notes, response rate, a follow-up nudge after 7 days of silence with a pre-filled follow-up email, and CSV export.
@@ -160,7 +162,7 @@ React 19 · TypeScript · Vite · Tailwind CSS v4 · lucide icons · Geist font 
 ```bash
 npm install
 npm run dev     # http://localhost:5050 (no /api here, so it loads straight from HN)
-npm test        # 111 tests: parser edge cases, filters, the accuracy check, the API endpoint, caching and fallback
+npm test        # 121 tests: parser edge cases, filters, shareable URLs, highlighting, the accuracy check, the API endpoint, caching and fallback
 ```
 
 GitHub Actions runs lint, tests and the production build on every push.
