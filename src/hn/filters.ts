@@ -1,4 +1,5 @@
 import type { HNJob } from './types'
+import { allText } from './duplicates'
 
 // Matched against the full post, since many headers don't name the role
 export const ROLE_PRESETS = {
@@ -42,7 +43,7 @@ export function activeFilterCount(filters: Filters): number {
 }
 
 export function matchedPresets(job: HNJob, presets: RolePreset[]): RolePreset[] {
-  return presets.filter(p => ROLE_PRESETS[p].test(job.text))
+  return presets.filter(p => ROLE_PRESETS[p].test(allText(job)))
 }
 
 export function parseKeywords(keywords: string): string[] {
@@ -53,7 +54,7 @@ export function parseKeywords(keywords: string): string[] {
 function matchesRole(job: HNJob, filters: Filters): boolean {
   const keywords = parseKeywords(filters.keywords)
   if (filters.presets.length === 0 && keywords.length === 0) return true
-  const text = job.text.toLowerCase()
+  const text = allText(job).toLowerCase()
   return matchedPresets(job, filters.presets).length > 0 || keywords.some(k => text.includes(k))
 }
 
@@ -77,7 +78,7 @@ export function filterJobs(jobs: HNJob[], filters: Filters, search: string): HNJ
     (!filters.emailOnly || job.emails.length > 0) &&
     matchesWorkType(job, filters.workType) &&
     matchesRole(job, filters) &&
-    (!query || job.text.toLowerCase().includes(query))
+    (!query || allText(job).toLowerCase().includes(query))
   )
 }
 

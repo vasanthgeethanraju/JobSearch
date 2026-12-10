@@ -6,7 +6,7 @@ import type { HNJob } from './types'
 const job = (overrides: Partial<HNJob>): HNJob => ({
   id: 1, author: '', postedAt: '2026-12-01T00:00:00Z', hnUrl: '', header: '', headerParts: [],
   company: 'Acme', roles: [], remote: false, onsite: false, hybrid: false,
-  emails: [], links: [], careerLink: null, location: null, salary: null, tech: [], text: '',
+  emails: [], links: [], careerLink: null, location: null, salary: null, tech: [], text: '', morePosts: [],
   ...overrides,
 })
 

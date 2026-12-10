@@ -4,6 +4,15 @@ export interface HNThread {
   createdAt: string
 }
 
+// Another post from the same company in the same thread
+export interface HNPost {
+  id: number
+  author: string
+  postedAt: string
+  hnUrl: string
+  text: string
+}
+
 export interface HNJob {
   id: number
   author: string
@@ -23,4 +32,5 @@ export interface HNJob {
   salary: string | null     // e.g. "$160K – $200K"
   tech: string[]            // known technologies, in the order the post mentions them
   text: string            // full post as plain text
+  morePosts: HNPost[]     // the company's other posts in this thread, merged into this card (see duplicates.ts)
 }

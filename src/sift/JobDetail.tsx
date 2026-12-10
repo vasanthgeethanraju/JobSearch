@@ -142,6 +142,20 @@ function JobDetail({ job, status, copiedEmail, highlight, onCopy, onToggleSeen, 
           <Highlight text={job.text} pattern={highlight} />
         </div>
 
+        {job.morePosts.map(post => (
+          <section key={post.id} className="flex flex-col gap-2 border-t border-zinc-200 dark:border-zinc-800 pt-5">
+            <h3 className={`flex flex-wrap items-center gap-x-2 text-xs font-medium uppercase tracking-wide ${muted}`}>
+              Also posted by {post.author || 'someone'} · {shortDate(post.postedAt)}
+              <a href={post.hnUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 normal-case tracking-normal hover:text-zinc-900 dark:hover:text-zinc-100">
+                HN <ExternalLink size={11} />
+              </a>
+            </h3>
+            <div className="whitespace-pre-line text-sm leading-relaxed text-zinc-700 dark:text-zinc-300 break-words">
+              <Highlight text={post.text} pattern={highlight} />
+            </div>
+          </section>
+        ))}
+
         {job.links.length > 0 && (
           <section className="flex flex-col gap-1.5">
             <h3 className={`text-xs font-medium uppercase tracking-wide ${muted}`}>Links in this post</h3>

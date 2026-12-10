@@ -113,9 +113,10 @@ function companyIndex(parts: string[]): number {
   return leadsWithRole && secondIsCompany ? 1 : 0
 }
 
-// People sometimes post the "Who wants to be hired?" template here by mistake
+// People sometimes post the "Who wants to be hired?" or "Freelancer?" templates here by mistake.
+// "SEEKING WORK" is a person looking for work; "SEEKING FREELANCER" is a company hiring one, so it stays.
 function isCandidatePost(header: string, text: string): boolean {
-  return /^location\s*:/i.test(header) || /willing to relocate\s*:/i.test(text)
+  return /^location\s*:/i.test(header) || /willing to relocate\s*:/i.test(text) || /^seeking work\b/i.test(text)
 }
 
 // Most posts separate header fields with "|"; a few use " -- " or " — " instead
@@ -186,5 +187,6 @@ export function parseJob(comment: AlgoliaComment): HNJob | null {
     salary: extractSalary(text),
     tech: extractTech(text),
     text,
+    morePosts: [],
   }
 }

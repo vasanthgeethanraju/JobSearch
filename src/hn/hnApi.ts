@@ -1,4 +1,5 @@
 import { parseJob } from './parseJob'
+import { mergeDuplicates } from './duplicates'
 import type { AlgoliaComment } from './parseJob'
 import type { HNJob, HNThread } from './types'
 import type { ApiResponse } from '../../api/jobs'
@@ -11,7 +12,7 @@ export interface ThreadJobs {
   jobs: HNJob[]
 }
 
-const parsePosts = (posts: AlgoliaComment[]) => posts.map(parseJob).filter((job): job is HNJob => job !== null)
+const parsePosts = (posts: AlgoliaComment[]) => mergeDuplicates(posts.map(parseJob).filter((job): job is HNJob => job !== null))
 
 class ThreadNotFound extends Error {}
 

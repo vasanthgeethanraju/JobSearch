@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import type { MouseEvent } from 'react'
 import { Banknote, Briefcase, CircleCheck, ExternalLink, Eye, Mail, MapPin } from 'lucide-react'
 import { snippetAround, splitByMatches } from '../hn/filters'
+import { allText } from '../hn/duplicates'
 import type { JobStatus } from '../hn/filters'
 import type { HNJob } from '../hn/types'
 import { Chip, Highlight, muted, surface } from './ui'
@@ -41,7 +42,7 @@ function JobCard({ job, selected, isNew, status, highlight, onOpen, onToggleSeen
   const titles = cardTitles(job)
   // If the match isn't in the title, show where it is in the post
   const matchInTitles = highlight !== null && splitByMatches(`${titles.title}\n${titles.subtitle}`, highlight).some(part => part.match)
-  const snippet = matchInTitles ? null : snippetAround(job.text, highlight)
+  const snippet = matchInTitles ? null : snippetAround(allText(job), highlight)
 
   // Keyboard focus follows the selection (so Enter opens the card j/k landed on) and keeps it in view
   useEffect(() => {
@@ -70,6 +71,11 @@ function JobCard({ job, selected, isNew, status, highlight, onOpen, onToggleSeen
         </div>
         <span className={`shrink-0 flex items-center gap-1.5 font-mono text-xs ${muted}`}>
           {isNew && <span title="New since your last visit" className="size-2 rounded-full bg-brand-accent" />}
+          {job.morePosts.length > 0 && (
+            <span title={`${job.company} posted ${job.morePosts.length + 1} times in this thread — all shown when you open it`}>
+              {job.morePosts.length + 1} posts ·
+            </span>
+          )}
           {shortDate(job.postedAt)}
         </span>
       </div>

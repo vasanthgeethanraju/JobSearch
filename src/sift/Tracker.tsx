@@ -7,6 +7,7 @@ import Header from './Header'
 import Footer from './Footer'
 import { NO_COMPANY, daysSince, hostname, relativeDays, shortDate } from './format'
 import { Toggle, input, muted, secondaryButton, surface } from './ui'
+import { toCsv } from './csv'
 
 const STAGES: { id: Stage; label: string; dot: string }[] = [
   { id: 'applied', label: 'Applied', dot: 'bg-zinc-400' },
@@ -42,9 +43,7 @@ function downloadCsv(apps: Application[]) {
     app.job?.email ?? '', app.job?.location ?? '', app.job?.salary ?? '',
     app.job?.hnUrl ?? `https://news.ycombinator.com/item?id=${app.id}`, app.notes,
   ])
-  const csv = [header, ...rows]
-    .map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(','))
-    .join('\n')
+  const csv = toCsv([header, ...rows])
   const link = document.createElement('a')
   link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }))
   link.download = `applications-${new Date().toISOString().slice(0, 10)}.csv`
