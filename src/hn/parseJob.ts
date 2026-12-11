@@ -115,8 +115,11 @@ function companyIndex(parts: string[]): number {
 
 // People sometimes post the "Who wants to be hired?" or "Freelancer?" templates here by mistake.
 // "SEEKING WORK" is a person looking for work; "SEEKING FREELANCER" is a company hiring one, so it stays.
+// A post that opens like a letter ("Hi James,") is someone's application, posted as a new comment by mistake.
+const LETTER_OPENING = /^(?:hi|hello|hey|dear)\b[^\n|]{0,40},/i
 function isCandidatePost(header: string, text: string): boolean {
-  return /^location\s*:/i.test(header) || /willing to relocate\s*:/i.test(text) || /^seeking work\b/i.test(text)
+  return /^location\s*:/i.test(header) || /willing to relocate\s*:/i.test(text) || /^seeking work\b/i.test(text) ||
+    LETTER_OPENING.test(text)
 }
 
 // Most posts separate header fields with "|"; a few use " -- " or " — " instead

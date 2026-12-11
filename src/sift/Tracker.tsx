@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { BellRing, ClipboardList, Copy, Check, Download, ExternalLink, Mail, Trash2 } from 'lucide-react'
+import { BellRing, ClipboardList, Copy, Check, Download, ExternalLink, FlaskConical, Mail, Trash2 } from 'lucide-react'
 import { useStoredState } from '../hn/useStoredState'
 import { STATUS_KEY, initialStatuses } from './statuses'
 import type { JobSnapshot, Stage, StatusEntry } from './statuses'
@@ -8,6 +8,7 @@ import Footer from './Footer'
 import { NO_COMPANY, daysSince, hostname, relativeDays, shortDate } from './format'
 import { Toggle, input, muted, secondaryButton, surface } from './ui'
 import { toCsv } from './csv'
+import { sampleStatuses } from './sampleApplications'
 
 const STAGES: { id: Stage; label: string; dot: string }[] = [
   { id: 'applied', label: 'Applied', dot: 'bg-zinc-400' },
@@ -145,14 +146,16 @@ function ApplicationRow({ app, onStage, onNotes, onRemove }: RowProps) {
             {hostname(job.careerLink)} <ExternalLink size={14} />
           </a>
         )}
-        <a
-          href={job?.hnUrl ?? `https://news.ycombinator.com/item?id=${app.id}`}
-          target="_blank"
-          rel="noreferrer"
-          className={secondaryButton}
-        >
-          HN post <ExternalLink size={14} />
-        </a>
+        {job?.hnUrl !== '' && ( // sample applications have no HN post
+          <a
+            href={job?.hnUrl ?? `https://news.ycombinator.com/item?id=${app.id}`}
+            target="_blank"
+            rel="noreferrer"
+            className={secondaryButton}
+          >
+            HN post <ExternalLink size={14} />
+          </a>
+        )}
         <button
           onClick={onRemove}
           title="Remove from tracker"
@@ -166,8 +169,21 @@ function ApplicationRow({ app, onStage, onNotes, onRemove }: RowProps) {
 }
 
 function Tracker() {
-  const [statuses, setStatuses] = useStoredState<Record<number, StatusEntry>>(STATUS_KEY, initialStatuses())
+  const [saved, setSaved] = useStoredState<Record<number, StatusEntry>>(STATUS_KEY, initialStatuses())
   const [filter, setFilter] = useState<Filter>('all')
+  // Sample mode shows made-up applications kept only in memory, so trying the tracker never touches your own.
+  // /tracker?sample=1 opens it directly (linked from the README).
+  const [sampleOn, setSampleOn] = useState(() => new URLSearchParams(window.location.search).has('sample'))
+  const [sample, setSample] = useState(() => sampleStatuses())
+  const statuses = sampleOn ? sample : saved
+  const setStatuses = sampleOn ? setSample : setSaved
+
+  function showSample(on: boolean) {
+    setSampleOn(on)
+    setFilter('all')
+    if (on) setSample(sampleStatuses()) // start fresh each time
+    history.replaceState(history.state, '', on ? '/tracker?sample=1' : '/tracker')
+  }
 
   const apps: Application[] = Object.entries(statuses)
     .filter(([, entry]) => entry.status === 'applied')
@@ -209,6 +225,18 @@ function Tracker() {
           )}
         </div>
 
+        {sampleOn && (
+          <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-brand-line bg-brand-soft px-4 py-3 text-sm text-brand-text">
+            <FlaskConical size={16} className="shrink-0" />
+            <p className="flex-1 min-w-48">
+              <span className="font-medium">Sample data.</span> A made-up job search a few weeks in. Change stages and notes to try it; nothing is saved.
+            </p>
+            <button onClick={() => showSample(false)} className="cursor-pointer font-medium underline underline-offset-2 hover:no-underline">
+              Back to my applications
+            </button>
+          </div>
+        )}
+
         {apps.length === 0 ? (
           <div className={`${surface} rounded-xl p-10 flex flex-col items-center gap-2 text-center`}>
             <ClipboardList size={28} className={muted} />
@@ -217,6 +245,11 @@ function Tracker() {
               Mark a job as <span className="font-medium text-zinc-900 dark:text-zinc-100">Applied</span> on the{' '}
               <a href="/" className="text-brand-text hover:underline">Jobs page</a> and it shows up here.
             </p>
+            {!sampleOn && (
+              <button onClick={() => showSample(true)} className={`${secondaryButton} mt-3`}>
+                <FlaskConical size={15} /> Try it with sample data
+              </button>
+            )}
           </div>
         ) : (
           <>

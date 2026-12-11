@@ -54,6 +54,7 @@ function JobCard({ job, selected, isNew, status, highlight, onOpen, onToggleSeen
   return (
     <div
       ref={ref}
+      data-job-id={job.id}
       role="button"
       tabIndex={0}
       onClick={onOpen}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { CheckCheck, Inbox } from 'lucide-react'
+import { CheckCheck, Inbox, RotateCw } from 'lucide-react'
 import { fetchLatest, fetchThreadJobs, loadedThread, preloadThreads } from '../hn/hnApi'
 import type { ThreadJobs } from '../hn/hnApi'
 import { DEFAULT_FILTERS, activeFilterCount, filterJobs, matchPattern, matchesView, sortJobs } from '../hn/filters'
@@ -15,7 +15,7 @@ import JobGrid, { JobGridSkeleton } from './JobGrid'
 import Drawer from './Drawer'
 import JobDetail from './JobDetail'
 import { muted, surface } from './ui'
-import { monthLabel } from './format'
+import { NO_COMPANY, monthLabel, roleLabel } from './format'
 import { fromQuery, toQuery } from './urlState'
 
 const VIEWS: StatusView[] = ['New', 'Applied', 'All']
@@ -36,6 +36,8 @@ function Sift() {
   const [slow, setSlow] = useState(false) // still loading after SKELETON_AFTER_MS
   const [switchingTo, setSwitchingTo] = useState<number | null>(null) // the month being loaded, shown in the dropdown right away
   const [error, setError] = useState('')
+  const [failedThread, setFailedThread] = useState<number | null>(null) // the month that failed to load, for "Try again"
+  const [firstLoadAttempt, setFirstLoadAttempt] = useState(0) // bumped by "Try again" when the first load failed
   // A shared link (?q=react&work=remote…) replaces the saved filters; the New / Applied tab stays the viewer's own
   const [fromUrl] = useState(() => fromQuery(window.location.search))
   const [search, setSearch] = useState(fromUrl?.search ?? '')
@@ -43,6 +45,7 @@ function Sift() {
   const [selectedId, setSelectedId] = useState<number | null>(null) // highlighted card (click or j/k)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [copiedEmail, setCopiedEmail] = useState<string | null>(null)
+  const [hint, setHint] = useState<{ text: string; id: number } | null>(null) // short message at the bottom, e.g. for shortcuts
   const [filters, setFilters] = useStoredState<Filters>('hnFilters', DEFAULT_FILTERS, fromUrl ? saved => ({ ...saved, ...fromUrl.filters }) : undefined)
   const [statuses, setStatuses] = useStoredState<Record<number, StatusEntry>>(STATUS_KEY, initialStatuses())
   const [prevVisit] = useState(previousVisit)
@@ -84,12 +87,15 @@ function Sift() {
     setLoading(true)
     setSwitchingTo(id)
     setError('')
+    setFailedThread(null)
     try {
       const result = await fetchThreadJobs(id)
       if (request !== latestRequest.current) return
       showThread(result)
     } catch (e) {
-      if (request === latestRequest.current) setError(e instanceof Error ? e.message : String(e))
+      if (request !== latestRequest.current) return
+      setError(e instanceof Error ? e.message : String(e))
+      setFailedThread(id)
     } finally {
       if (request === latestRequest.current) doneLoading()
     }
@@ -119,7 +125,16 @@ function Sift() {
         if (!cancelled && request === latestRequest.current) doneLoading()
       })
     return () => { cancelled = true }
-  }, [fromUrl]) // fromUrl never changes, so this still runs once
+  }, [fromUrl, firstLoadAttempt]) // runs once, and again on "Try again"
+
+  // "Try again" repeats whatever failed: the first load, or the month that was being opened
+  const canRetry = failedThread !== null || threadId === null
+  function retry() {
+    if (failedThread !== null) return loadThread(failedThread)
+    setError('')
+    setLoading(true)
+    setFirstLoadAttempt(n => n + 1)
+  }
 
   const month = title ? monthLabel(title) : ''
 
@@ -200,27 +215,57 @@ function Sift() {
     }
   }
 
+  const hintCount = useRef(0)
+  function showHint(text: string) {
+    const id = ++hintCount.current
+    setHint({ text, id })
+    setTimeout(() => setHint(current => (current?.id === id ? null : current)), 2200)
+  }
+
+  // Some browsers only allow new tabs from a click, not a key press. Without the "noreferrer" feature,
+  // window.open says whether the tab opened, so a blocked one gets a message instead of silently failing.
+  function openInNewTab(url: string) {
+    const tab = window.open(url, '_blank')
+    if (tab) tab.opener = null // the opened site can't reach back into this page
+    else showHint('Your browser blocked the new tab. Allow pop-ups for this site, or click the link in the job.')
+  }
+
   // Keyboard shortcuts (ignored while typing in a field)
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target)) return
+      if (e.metaKey || e.ctrlKey || e.altKey) return
+      if (isTyping(e.target)) {
+        // Esc leaves the search box (or any field), so the shortcuts work again
+        if (e.key === 'Escape' && e.target instanceof HTMLElement) e.target.blur()
+        return
+      }
+      // s / a / c / o act on the selected job; say so instead of silently doing nothing
+      const needsJob = () => showHint('Pick a job first: press j or click a card')
       const actions: Record<string, () => void> = {
         j: () => move(1),
         ArrowDown: () => move(1),
         k: () => move(-1),
         ArrowUp: () => move(-1),
-        '/': () => searchRef.current?.focus(),
+        '/': () => {
+          if (!drawerOpen) return searchRef.current?.focus()
+          // Close the drawer first; it hands focus back to the page as it closes, then search takes it
+          setDrawerOpen(false)
+          setTimeout(() => searchRef.current?.focus(), 0)
+        },
         Escape: () => {
           if (filtersOpen) setFiltersOpen(false)
           else if (drawerOpen) setDrawerOpen(false)
           else setSelectedId(null)
         },
-        ...(selected && {
+        ...(selected ? {
           s: () => toggleStatus(selected, 'seen'),
           a: () => toggleStatus(selected, 'applied'),
-          c: () => selected.emails[0] && copyEmail(selected.emails[0]),
-          o: () => selected.careerLink && window.open(selected.careerLink, '_blank', 'noreferrer'),
-        }),
+          c: () => selected.emails[0]
+            ? copyEmail(selected.emails[0]).then(() => showHint(`Copied ${selected.emails[0]}`))
+            : showHint('This post has no email address'),
+          // The careers page, or the HN post when there isn't one
+          o: () => openInNewTab(selected.careerLink ?? selected.hnUrl),
+        } : { s: needsJob, a: needsJob, c: needsJob, o: needsJob }),
       }
       const action = actions[e.key]
       if (action) {
@@ -295,9 +340,25 @@ function Sift() {
 
           {/* On error show only the message — the previous thread stays loaded and returns once it's cleared */}
           {error ? (
-            <p className="rounded-lg border border-red-200 dark:border-red-500/30 bg-red-50 dark:bg-red-500/10 px-4 py-3 text-sm text-red-700 dark:text-red-300">
-              {error}
-            </p>
+            <div role="alert" className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-red-200 dark:border-red-500/30 bg-red-50 dark:bg-red-500/10 px-4 py-3 text-sm text-red-700 dark:text-red-300">
+              <p className="flex-1 min-w-48">
+                {/* The browser's own wording for a network failure ("Failed to fetch") means nothing to most people */}
+                {/fetch|network/i.test(error) ? 'Couldn’t reach Hacker News. Check your connection.' : error}
+                {canRetry && <span className="block text-xs opacity-80">Hacker News is sometimes slow; trying again usually works.</span>}
+              </p>
+              <div className="flex gap-2">
+                {canRetry && (
+                  <button onClick={retry} className="cursor-pointer inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-red-600 text-white text-sm font-medium hover:bg-red-700">
+                    <RotateCw size={14} /> Try again
+                  </button>
+                )}
+                {threadId !== null && (
+                  <button onClick={() => { setError(''); setFailedThread(null) }} className="cursor-pointer h-8 px-3 rounded-lg border border-red-300 dark:border-red-500/40 text-sm font-medium hover:bg-red-100 dark:hover:bg-red-500/10">
+                    Back to {month}
+                  </button>
+                )}
+              </div>
+            </div>
           ) : (
             <>
               <div className="flex flex-wrap items-end justify-between gap-3 border-b border-zinc-200 dark:border-zinc-800">
@@ -354,7 +415,19 @@ function Sift() {
         <Footer />
       </>}
 
-      <Drawer open={drawerOpen && !!selected} onClose={() => setDrawerOpen(false)}>
+      {hint && (
+        <div role="status" className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 max-w-[calc(100%-2rem)] rounded-full bg-zinc-900 dark:bg-zinc-100 px-4 py-2 text-sm text-white dark:text-zinc-900 shadow-lg">
+          {hint.text}
+        </div>
+      )}
+
+      <Drawer
+        open={drawerOpen && !!selected}
+        label={selected ? `${selected.company ?? NO_COMPANY}: ${roleLabel(selected)}` : 'Job details'}
+        onClose={() => setDrawerOpen(false)}
+        // Back to the card that's selected now (j / k may have moved on from the one that was opened)
+        returnFocus={() => document.querySelector<HTMLElement>(`[data-job-id="${selected?.id}"]`)}
+      >
         {detail}
       </Drawer>
     </div>

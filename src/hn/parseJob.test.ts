@@ -96,6 +96,9 @@ describe('posts that are not jobs', () => {
     // The "Freelancer?" thread's template, from people looking for work
     expect(post('SEEKING WORK | 100% Remote (GMT+3) | Async-first', 'Odoo Backend, Python. Email me: someone@gmail.com')).toBeNull()
     expect(post('Seeking work - Remote (CET)', 'Python / Data Engineer')).toBeNull()
+    // An application to a job, posted as a new comment instead of an email
+    expect(post('Hi James,', 'I came across your Hacker News post. I’m a software engineer… me@gmail.com')).toBeNull()
+    expect(post('Dear hiring team,', 'Please find my resume attached.')).toBeNull()
     // …but a company looking for a freelancer is hiring
     expect(post('SEEKING FREELANCER | Acme | Remote', 'React contract, 3 months. jobs@acme.com')).not.toBeNull()
   })
