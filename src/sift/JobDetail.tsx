@@ -172,7 +172,6 @@ function JobDetail({ job, status, copiedEmail, highlight, onCopy, onToggleSeen, 
         <span><Kbd>j</Kbd> <Kbd>k</Kbd> next / prev</span>
         <span><Kbd>esc</Kbd> close</span>
         <span><Kbd>c</Kbd> copy email</span>
-        <span><Kbd>o</Kbd> open site</span>
         <span><Kbd>s</Kbd> seen</span>
         <span><Kbd>a</Kbd> applied</span>
         <span><Kbd>/</Kbd> search</span>

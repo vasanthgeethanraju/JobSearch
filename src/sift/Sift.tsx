@@ -222,14 +222,6 @@ function Sift() {
     setTimeout(() => setHint(current => (current?.id === id ? null : current)), 2200)
   }
 
-  // Some browsers only allow new tabs from a click, not a key press. Without the "noreferrer" feature,
-  // window.open says whether the tab opened, so a blocked one gets a message instead of silently failing.
-  function openInNewTab(url: string) {
-    const tab = window.open(url, '_blank')
-    if (tab) tab.opener = null // the opened site can't reach back into this page
-    else showHint('Your browser blocked the new tab. Allow pop-ups for this site, or click the link in the job.')
-  }
-
   // Keyboard shortcuts (ignored while typing in a field)
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -239,7 +231,7 @@ function Sift() {
         if (e.key === 'Escape' && e.target instanceof HTMLElement) e.target.blur()
         return
       }
-      // s / a / c / o act on the selected job; say so instead of silently doing nothing
+      // s / a / c act on the selected job; say so instead of silently doing nothing
       const needsJob = () => showHint('Pick a job first: press j or click a card')
       const actions: Record<string, () => void> = {
         j: () => move(1),
@@ -263,9 +255,7 @@ function Sift() {
           c: () => selected.emails[0]
             ? copyEmail(selected.emails[0]).then(() => showHint(`Copied ${selected.emails[0]}`))
             : showHint('This post has no email address'),
-          // The careers page, or the HN post when there isn't one
-          o: () => openInNewTab(selected.careerLink ?? selected.hnUrl),
-        } : { s: needsJob, a: needsJob, c: needsJob, o: needsJob }),
+        } : { s: needsJob, a: needsJob, c: needsJob }),
       }
       const action = actions[e.key]
       if (action) {

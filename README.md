@@ -32,7 +32,7 @@
 - **Only what's new** — a “new since your last visit” count, Seen / Applied states, and “mark all seen” to clear the day's list.
 - **One-click apply** — “Email to apply” opens a pre-filled Gmail draft; the drawer also copies the address or opens the company's careers page.
 - **Application tracker** — every job you mark applied, across months: stages (Applied → Replied → Interviewing → Offer / Rejected), notes, response rate, a follow-up nudge after 7 days of silence with a pre-filled follow-up email, and CSV export (safe to open in Excel or Sheets: cells that start like a formula are kept as text). New visitors can [try it with sample data](https://jobs.vasanthgeethanraju.com/tracker?sample=1): a made-up search a few weeks in, kept in memory so it never mixes with real applications.
-- **Keyboard-first** — `j`/`k` to move, `Enter` to open, `c` copy email, `o` open site, `s` seen, `a` applied, `/` search, `Esc` close. The job drawer works as a proper dialog for keyboard and screen-reader users: focus moves into it, Tab stays inside, and focus returns to the card on close.
+- **Keyboard-first** — `j`/`k` to move, `Enter` to open, `c` copy email, `s` seen, `a` applied, `/` search, `Esc` close. The job drawer works as a proper dialog for keyboard and screen-reader users: focus moves into it, Tab stays inside, and focus returns to the card on close.
 - **Errors you can recover from** — if HN is slow or down, the message says so in plain words with a **Try again** button, and the month you were on stays one click away.
 - **Light, dark and mobile** layouts.
 
