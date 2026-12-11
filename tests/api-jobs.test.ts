@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 // Lives outside api/ because Vercel turns every file there into an endpoint
-import { GET, cacheFor } from '../api/jobs'
+import { GET, cacheFor, forgetThreadList } from '../api/jobs'
 import type { ApiResponse } from '../api/jobs'
 
 const THREADS = {
@@ -36,7 +36,12 @@ const get = async (query = '') => {
   return { status: response.status, cache: response.headers.get('cache-control'), body }
 }
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  forgetThreadList()
+})
+
+const LIST = { search_by_date: { body: THREADS } }
 
 describe('GET /api/jobs', () => {
   it('returns the month list and the newest hiring thread in one response', async () => {
@@ -59,29 +64,44 @@ describe('GET /api/jobs', () => {
   })
 
   it('loads one thread by id, without the month list', async () => {
-    const hn = fakeHN({ 'items/90': { body: { ...THREAD, title: 'Ask HN: Who is hiring? (November 2026)' } } })
+    fakeHN({ ...LIST, 'items/90': { body: { ...THREAD, title: 'Ask HN: Who is hiring? (November 2026)' } } })
     const { body } = await get('?thread=90')
     expect(body.threads).toBeUndefined()
     expect(body.thread!.title).toContain('November')
-    expect(hn).toHaveBeenCalledTimes(1)
   })
 
   it('rejects ids that are not numbers before calling HN', async () => {
     const hn = fakeHN({})
-    expect(await get('?thread=abc')).toMatchObject({ status: 400, cache: 'no-store' })
+    expect(await get('?thread=abc')).toMatchObject({ status: 400, cache: 'public, max-age=0, s-maxage=3600' })
     expect(hn).not.toHaveBeenCalled()
   })
 
-  it('only serves "Who is hiring?" threads, so it is not a general HN proxy', async () => {
-    fakeHN({ 'items/5': { body: { ...THREAD, title: 'Ask HN: Who wants to be hired? (December 2026)' } } })
-    expect((await get('?thread=5')).status).toBe(422)
-    fakeHN({ 'items/6': { body: { ...THREAD, author: 'someone' } } })
-    expect((await get('?thread=6')).status).toBe(422)
+  it('turns away ids that are not in the month list, without fetching them', async () => {
+    const hn = fakeHN(LIST)
+    expect(await get('?thread=123456')).toMatchObject({ status: 422, cache: 'public, max-age=0, s-maxage=3600' })
+    expect(await get('?thread=200')).toMatchObject({ status: 422 }) // "Who wants to be hired?" isn't in the list
+    expect(hn.mock.calls.map(([url]) => url).filter(url => url.includes('items/'))).toEqual([])
+  })
+
+  it('checks ids against a month list kept in memory, so made-up ids cost no HN calls', async () => {
+    const hn = fakeHN(LIST)
+    for (const id of [1, 2, 3, 4, 5]) await get(`?thread=${id}`)
+    expect(hn).toHaveBeenCalledTimes(1) // one list lookup, then memory
+  })
+
+  it('still checks the thread itself, so it is not a general HN proxy', async () => {
+    fakeHN({ ...LIST, 'items/90': { body: { ...THREAD, author: 'someone' } } })
+    expect((await get('?thread=90')).status).toBe(422)
   })
 
   it('passes on "no such thread"', async () => {
-    fakeHN({ 'items/7': { status: 404 } })
-    expect(await get('?thread=7')).toMatchObject({ status: 404, body: { error: 'No HN thread with id 7' } })
+    fakeHN({ ...LIST, 'items/90': { status: 404 } })
+    expect(await get('?thread=90')).toMatchObject({ status: 404, body: { error: 'No HN thread with id 90' } })
+  })
+
+  it('gives up on HN after 8 seconds instead of hanging', async () => {
+    fakeHN({ search_by_date: new DOMException('timed out', 'TimeoutError') })
+    expect(await get()).toMatchObject({ status: 504, cache: 'no-store', body: { error: "HN didn't answer within 8 s" } })
   })
 
   it('never caches a failure', async () => {
@@ -105,12 +125,12 @@ describe('how long the CDN keeps a thread', () => {
   })
 
   it('applies to threads asked for by id', async () => {
-    fakeHN({ 'items/90': { body: { ...THREAD, created_at: '2026-10-01T15:00:00Z' } } })
+    fakeHN({ ...LIST, 'items/90': { body: { ...THREAD, created_at: '2026-10-01T15:00:00Z' } } })
     expect((await get('?thread=90')).cache).toContain('s-maxage=86400')
   })
 
   it('does not send created dates to the browser', async () => {
-    fakeHN({ 'items/90': { body: THREAD } })
+    fakeHN({ ...LIST, 'items/90': { body: THREAD } })
     expect(Object.keys((await get('?thread=90')).body.thread!)).toEqual(['id', 'title', 'posts'])
   })
 })

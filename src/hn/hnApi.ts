@@ -17,7 +17,7 @@ const parsePosts = (posts: AlgoliaComment[]) => mergeDuplicates(posts.map(parseJ
 class ThreadNotFound extends Error {}
 
 declare global {
-  // Started by a script in index.html before the app loads (see there)
+  // Started by public/first-jobs.js before the app loads (see there)
   interface Window { firstJobs?: Promise<Response | null> }
 }
 

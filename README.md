@@ -87,7 +87,7 @@ The known limit: an older month that nobody has opened in the last day still tak
 
 **Then the first screen still flashed a loading skeleton.** The data was fast, but the page asked for it one step at a time: download the page, then the app's code, then run the code, and only then request the jobs. The skeleton filled that gap and made the app look slower than it was. Two changes:
 
-- **Request the jobs from the page's HTML.** A three-line script in [index.html](index.html) starts the request as soon as the page arrives, while the app's code is still downloading. The app uses that response instead of asking again, and makes a normal request if the early one failed.
+- **Request the jobs from the page's HTML.** A tiny script, [first-jobs.js](public/first-jobs.js), loaded first by the page, starts the request as soon as the page arrives, while the app's code is still downloading. The app uses that response instead of asking again, and makes a normal request if the early one failed.
 - **Wait 400 ms before showing a skeleton.** On a normal load the page goes from the top bar to every card at once (about 0.4 s in a local test), with no skeleton. Only a slow connection sees one, and it now reads “This month's jobs” rather than “Loading…”.
 
 ## Turning free text into data
@@ -163,7 +163,7 @@ React 19 · TypeScript · Vite · Tailwind CSS v4 · lucide icons · Geist font 
 ```bash
 npm install
 npm run dev     # http://localhost:5050 (no /api here, so it loads straight from HN)
-npm test        # 126 tests: parser edge cases, duplicate posts, CSV export, filters, shareable URLs, highlighting, the accuracy check, the API endpoint, caching and fallback
+npm test        # 129 tests: parser edge cases, duplicate posts, CSV export, filters, shareable URLs, highlighting, the accuracy check, the API endpoint, caching and fallback
 ```
 
 GitHub Actions runs lint, tests and the production build on every push.
@@ -172,7 +172,17 @@ Routes: `/` jobs · `/tracker` applications · `/gjs` my older job-board search 
 
 ## Privacy
 
-There's no account and no database. Your filters, Seen / Applied states, notes and tracker live in your browser's localStorage. The only network requests are for public HN posts — through `/api/jobs`, which sees nothing about you, or straight from the HN API — plus Gmail when you click “Email to apply”.
+There's no account and no database. Your filters, Seen / Applied states, notes and tracker live in your browser's localStorage. The only network requests are for public HN posts — through `/api/jobs`, which sees nothing about you, or straight from the HN API — plus Gmail when you click “Email to apply”. The font is bundled with the app, so there are no Google Fonts requests either.
+
+## Security
+
+Job posts are written by strangers, so the app treats them as untrusted:
+
+- **Posts are shown as text, never as HTML,** so a post can't inject a script. Links are kept only if they start with `http`, so a `javascript:` link can't get through.
+- **Strict security headers** ([vercel.json](vercel.json)): a Content-Security-Policy that only allows scripts from this site and requests to this site and the HN API, plus `nosniff`, `X-Frame-Options: DENY`, a referrer policy and a permissions policy. `npm run preview` sends the same headers, so the policy is tested locally before deploying.
+- **CSV export is safe to open in Excel or Sheets:** a cell that starts like a formula (`=`, `+`, `-`, `@`) is kept as text.
+- **The API endpoint can't be used to run up costs:** it only fetches “Who is hiring?” threads from its own month list, so a made-up id is turned away without calling HN. Those rejections are cached for an hour, and a slow HN request is cut off after 8 seconds.
+- **Dependencies:** `npm audit` runs in CI and fails on high-severity issues, Dependabot opens weekly update PRs, and the CI job has read-only access to the repo.
 
 ## Roadmap
 

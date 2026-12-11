@@ -14,14 +14,8 @@
     <meta property="og:url" content="https://jobs.vasanthgeethanraju.com/" />
     <meta property="og:image" content="https://jobs.vasanthgeethanraju.com/og.png" />
     <meta name="twitter:card" content="summary_large_image" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet" />
-    <!-- Ask for this month's jobs now, while the app's code downloads, instead of after it runs.
-         src/hn/hnApi.ts picks this up (window.firstJobs) and falls back to a normal request if it's missing. -->
-    <script>
-      if (!/^\/(tracker|gjs)/.test(location.pathname)) window.firstJobs = fetch('/api/jobs').catch(() => null)
-    </script>
+    <!-- Starts loading the jobs early; see the file -->
+    <script src="/first-jobs.js"></script>
   </head>
   <body>
     <div id="root"></div>

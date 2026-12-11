@@ -2,7 +2,7 @@
 @variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-sans: 'Geist', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Geist Sans', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, monospace;
 
   /* Brand color: the teal accent from vasanthgeethanraju.com (hsl 180 85% 42%, 52% in dark mode).
