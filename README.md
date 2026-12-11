@@ -164,13 +164,16 @@ React 19 · TypeScript · Vite · Tailwind CSS v4 · lucide icons · Geist font 
 
 ```bash
 npm install
-npm run dev     # http://localhost:5050 (no /api here, so it loads straight from HN)
-npm test        # 131 tests: parser edge cases, duplicate posts, CSV export, filters, shareable URLs, highlighting, the accuracy check, the API endpoint, caching and fallback
+cp .env.example .env   # optional: only the AI tools on /admin need it
+npm run dev     # http://localhost:5050; also runs the api/ functions, like Vercel does
+npm test        # 146 tests: the AI client, admin password and AI endpoint, parser edge cases, duplicate posts, CSV export, filters, shareable URLs, highlighting, the accuracy check, the API endpoint, caching and fallback
 ```
 
 GitHub Actions runs lint, tests and the production build on every push.
 
-Routes: `/` jobs · `/tracker` applications · `/gjs` my older job-board search page.
+Routes: `/` jobs · `/tracker` applications · `/gjs` my older job-board search page · `/admin` my AI tools (password-protected, in progress).
+
+**AI tools (in progress).** `/admin` talks to [`/api/ai`](api/ai.ts), which checks the password on the server and then calls Google Gemini (free tier). The model sits behind a small [interface](server/llm/types.ts), so Ollama or Claude can replace Gemini by adding one file, and tests use a fake model with no network. The plan, one step at a time: match jobs to my profile → write tailored emails → save them as Gmail drafts → a daily agent that prepares the best ones → hand-off to my [follow-up agent](https://github.com/vasanthgeethanraju/jobs-followup-agent). Drafts only; a person always presses Send.
 
 ## Privacy
 

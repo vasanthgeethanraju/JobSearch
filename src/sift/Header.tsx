@@ -22,7 +22,7 @@ const navClass = (isActive: boolean) =>
   `px-3 py-1.5 rounded-md ${isActive ? 'bg-zinc-100 dark:bg-zinc-800 font-medium' : `${muted} hover:text-zinc-900 dark:hover:text-zinc-100`}`
 
 interface Props {
-  active: 'jobs' | 'tracker'
+  active: 'jobs' | 'tracker' | null // null on pages outside the nav, like /admin
   appliedCount: number
 }
 
