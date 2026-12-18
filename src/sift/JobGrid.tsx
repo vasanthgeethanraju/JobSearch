@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { MouseEvent } from 'react'
-import { Banknote, Briefcase, CircleCheck, ExternalLink, Eye, Mail, MapPin } from 'lucide-react'
+import { Banknote, Briefcase, CircleCheck, ExternalLink, Eye, Mail, MapPin, ThumbsDown } from 'lucide-react'
 import { snippetAround, splitByMatches } from '../hn/filters'
 import { allText } from '../hn/duplicates'
 import type { JobStatus } from '../hn/filters'
@@ -34,9 +34,10 @@ interface CardProps {
   onOpen: () => void
   onToggleSeen: () => void
   onToggleApplied: () => void
+  onToggleNotInterested: () => void
 }
 
-function JobCard({ job, selected, isNew, status, highlight, onOpen, onToggleSeen, onToggleApplied }: CardProps) {
+function JobCard({ job, selected, isNew, status, highlight, onOpen, onToggleSeen, onToggleApplied, onToggleNotInterested }: CardProps) {
   const ref = useRef<HTMLDivElement>(null)
   const email = job.emails[0]
   const titles = cardTitles(job)
@@ -59,7 +60,9 @@ function JobCard({ job, selected, isNew, status, highlight, onOpen, onToggleSeen
       tabIndex={0}
       onClick={onOpen}
       onKeyDown={e => e.key === 'Enter' && e.target === e.currentTarget && onOpen()}
-      className={`group cursor-pointer rounded-xl border p-5 flex flex-col gap-3 outline-none transition-[border-color,box-shadow] ${
+      className={`group cursor-pointer rounded-xl border p-5 flex flex-col gap-3 outline-none transition-[border-color,box-shadow,opacity] ${
+        status === 'not-interested' && !selected ? 'opacity-55 hover:opacity-100' : ''
+      } ${
         selected
           ? 'border-brand ring-1 ring-brand bg-white dark:bg-zinc-900'
           : `${surface} hover:border-zinc-300 dark:hover:border-zinc-700 hover:shadow-sm focus-visible:border-brand`
@@ -121,6 +124,20 @@ function JobCard({ job, selected, isNew, status, highlight, onOpen, onToggleSeen
         )}
 
         <div className="ml-auto flex gap-1.5">
+          {/* Icon only: the card has no room for a third label. The title and aria-label name it. */}
+          <button
+            onClick={e => { stop(e); onToggleNotInterested() }}
+            title={status === 'not-interested' ? 'Undo not interested' : 'Not interested'}
+            aria-label={status === 'not-interested' ? 'Undo not interested' : 'Not interested'}
+            aria-pressed={status === 'not-interested'}
+            className={`cursor-pointer grid place-items-center size-8 rounded-lg border transition-colors ${
+              status === 'not-interested'
+                ? 'bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300'
+                : `border-zinc-200 dark:border-zinc-800 ${muted} hover:text-zinc-900 dark:hover:text-zinc-100 hover:border-zinc-400`
+            }`}
+          >
+            <ThumbsDown size={14} />
+          </button>
           <button
             onClick={e => { stop(e); onToggleSeen() }}
             title={status === 'seen' ? 'Mark as not seen' : 'Mark as seen'}
@@ -191,6 +208,7 @@ function JobGrid({ jobs, selectedId, isNew, statusOf, highlight, onOpen, onToggl
           onOpen={() => onOpen(job.id)}
           onToggleSeen={() => onToggleStatus(job, 'seen')}
           onToggleApplied={() => onToggleStatus(job, 'applied')}
+          onToggleNotInterested={() => onToggleStatus(job, 'not-interested')}
         />
       ))}
     </div>

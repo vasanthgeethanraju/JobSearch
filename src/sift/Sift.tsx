@@ -18,7 +18,15 @@ import { muted, surface } from './ui'
 import { NO_COMPANY, monthLabel, roleLabel } from './format'
 import { fromQuery, toQuery } from './urlState'
 
-const VIEWS: StatusView[] = ['New', 'Applied', 'All']
+const VIEWS: StatusView[] = ['New', 'Seen', 'Applied', 'Not interested', 'All']
+
+const EMPTY_VIEW: Record<StatusView, [title: string, hint: string]> = {
+  'New': ['You’re all caught up', 'New posts show up here as companies add them to the thread.'],
+  'Seen': ['Nothing seen yet', 'Jobs you mark Seen (or s) wait here for a second look.'],
+  'Applied': ['No applications here', 'Mark a job Applied (or a) and it shows up here and in the Tracker.'],
+  'Not interested': ['Nothing hidden', 'Jobs you mark Not interested (or x) move here, out of your way.'],
+  'All': ['Nothing here yet', 'Try another month or loosen your filters.'],
+}
 
 // Most loads finish well within this, so the page goes straight from blank to complete.
 // Only a slow load shows the skeleton, so nobody stares at a blank page for long.
@@ -183,8 +191,12 @@ function Sift() {
 
   // Clicking the current status again clears it. If the job drops out of the current tab, select its neighbour.
   function toggleStatus(job: HNJob, status: JobStatus) {
-    const current = statuses[job.id]?.status
+    const entry = statuses[job.id]
+    const current = entry?.status
     const next = current === status ? undefined : status
+    // Leaving Applied drops the job from the Tracker, so don't throw away its stage or notes without asking
+    const trackerWork = current === 'applied' && next !== 'applied' && ((entry.stage ?? 'applied') !== 'applied' || !!entry.notes?.trim())
+    if (trackerWork && !window.confirm(`Remove ${job.company ?? 'this job'} from your Tracker? Its stage and notes will be deleted.`)) return
     if (job.id === selected?.id && !matchesView(next, filters.view)) {
       const neighbour = shown[selectedIndex + 1] ?? shown[selectedIndex - 1]
       setSelectedId(neighbour?.id ?? null)
@@ -231,7 +243,7 @@ function Sift() {
         if (e.key === 'Escape' && e.target instanceof HTMLElement) e.target.blur()
         return
       }
-      // s / a / c act on the selected job; say so instead of silently doing nothing
+      // s / a / x / c act on the selected job; say so instead of silently doing nothing
       const needsJob = () => showHint('Pick a job first: press j or click a card')
       const actions: Record<string, () => void> = {
         j: () => move(1),
@@ -252,10 +264,11 @@ function Sift() {
         ...(selected ? {
           s: () => toggleStatus(selected, 'seen'),
           a: () => toggleStatus(selected, 'applied'),
+          x: () => toggleStatus(selected, 'not-interested'),
           c: () => selected.emails[0]
             ? copyEmail(selected.emails[0]).then(() => showHint(`Copied ${selected.emails[0]}`))
             : showHint('This post has no email address'),
-        } : { s: needsJob, a: needsJob, c: needsJob }),
+        } : { s: needsJob, a: needsJob, x: needsJob, c: needsJob }),
       }
       const action = actions[e.key]
       if (action) {
@@ -290,6 +303,7 @@ function Sift() {
       onCopy={copyEmail}
       onToggleSeen={() => toggleStatus(selected, 'seen')}
       onToggleApplied={() => toggleStatus(selected, 'applied')}
+      onToggleNotInterested={() => toggleStatus(selected, 'not-interested')}
       onClose={() => setDrawerOpen(false)}
     />
   )
@@ -352,12 +366,13 @@ function Sift() {
           ) : (
             <>
               <div className="flex flex-wrap items-end justify-between gap-3 border-b border-zinc-200 dark:border-zinc-800">
-                <div className="flex gap-6">
+                {/* Five tabs don't fit a phone: they scroll sideways instead of wrapping */}
+                <div className="flex gap-6 overflow-x-auto max-w-full">
                   {VIEWS.map(view => (
                     <button
                       key={view}
                       onClick={() => updateFilters({ view })}
-                      className={`cursor-pointer -mb-px border-b-2 pb-2.5 text-sm font-medium transition-colors ${
+                      className={`cursor-pointer shrink-0 whitespace-nowrap -mb-px border-b-2 pb-2.5 text-sm font-medium transition-colors ${
                         filters.view === view
                           ? 'border-brand'
                           : `border-transparent ${muted} hover:text-zinc-900 dark:hover:text-zinc-100`
@@ -383,10 +398,8 @@ function Sift() {
               ) : shown.length === 0 ? (
                 <div className={`${surface} rounded-xl p-10 flex flex-col items-center gap-2 text-center`}>
                   <Inbox size={28} className={muted} />
-                  <p className="font-medium">{filters.view === 'New' ? 'You’re all caught up' : 'Nothing here yet'}</p>
-                  <p className={`text-sm ${muted}`}>
-                    {filters.view === 'New' ? 'New posts show up here as companies add them to the thread.' : 'Try another tab or loosen your filters.'}
-                  </p>
+                  <p className="font-medium">{EMPTY_VIEW[filters.view][0]}</p>
+                  <p className={`text-sm ${muted}`}>{EMPTY_VIEW[filters.view][1]}</p>
                 </div>
               ) : (
                 <JobGrid

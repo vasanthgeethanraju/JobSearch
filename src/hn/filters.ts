@@ -16,8 +16,9 @@ export const ROLE_PRESETS = {
 export type RolePreset = keyof typeof ROLE_PRESETS
 export type WorkType = 'Any' | 'Remote' | 'Hybrid' | 'Onsite'
 export type Location = 'Any' | 'United States'
-export type StatusView = 'New' | 'Applied' | 'All'
-export type JobStatus = 'seen' | 'applied'
+export type StatusView = 'New' | 'Seen' | 'Applied' | 'Not interested' | 'All'
+// seen: looked at it, maybe later. not-interested: never show it again (outside the All tab).
+export type JobStatus = 'seen' | 'applied' | 'not-interested'
 export type SortOrder = 'Newest' | 'Oldest' | 'Company A–Z'
 
 export interface Filters {
@@ -75,7 +76,9 @@ function matchesWorkType(job: HNJob, workType: WorkType): boolean {
 
 export function matchesView(status: JobStatus | undefined, view: StatusView): boolean {
   if (view === 'New') return !status
+  if (view === 'Seen') return status === 'seen'
   if (view === 'Applied') return status === 'applied'
+  if (view === 'Not interested') return status === 'not-interested'
   return true
 }
 

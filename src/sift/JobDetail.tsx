@@ -1,4 +1,4 @@
-import { Building2, Check, CircleCheck, Clock, Copy, ExternalLink, Eye, Mail, X } from 'lucide-react'
+import { Building2, Check, CircleCheck, Clock, Copy, ExternalLink, Eye, Mail, ThumbsDown, X } from 'lucide-react'
 import type { StatusEntry } from './statuses'
 import type { HNJob } from '../hn/types'
 import { JobMeta } from './JobGrid'
@@ -34,13 +34,15 @@ interface Props {
   onCopy: (email: string) => void
   onToggleSeen: () => void
   onToggleApplied: () => void
+  onToggleNotInterested: () => void
   onClose: () => void
 }
 
-function JobDetail({ job, status, copiedEmail, highlight, onCopy, onToggleSeen, onToggleApplied, onClose }: Props) {
+function JobDetail({ job, status, copiedEmail, highlight, onCopy, onToggleSeen, onToggleApplied, onToggleNotInterested, onClose }: Props) {
   const [primaryEmail, ...otherEmails] = job.emails
   const applied = status?.status === 'applied'
   const seen = status?.status === 'seen'
+  const notInterested = status?.status === 'not-interested'
 
   return (
     <article className="min-h-full flex flex-col">
@@ -95,7 +97,15 @@ function JobDetail({ job, status, copiedEmail, highlight, onCopy, onToggleSeen, 
             </a>
           )}
 
-          <div className="flex gap-2 sm:ml-auto">
+          <div className="flex flex-wrap gap-2 sm:ml-auto">
+            <button
+              onClick={onToggleNotInterested}
+              title={notInterested ? 'Undo not interested' : 'Hide this job from New'}
+              aria-pressed={notInterested}
+              className={`${secondaryButton} ${notInterested ? 'bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-300' : ''}`}
+            >
+              <ThumbsDown size={16} /> Not interested
+            </button>
             <button
               onClick={onToggleSeen}
               title={seen ? 'Mark as not seen' : 'Mark as seen'}
@@ -174,6 +184,7 @@ function JobDetail({ job, status, copiedEmail, highlight, onCopy, onToggleSeen, 
         <span><Kbd>c</Kbd> copy email</span>
         <span><Kbd>s</Kbd> seen</span>
         <span><Kbd>a</Kbd> applied</span>
+        <span><Kbd>x</Kbd> not interested</span>
         <span><Kbd>/</Kbd> search</span>
       </footer>
     </article>

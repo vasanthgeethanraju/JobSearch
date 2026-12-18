@@ -3,8 +3,8 @@ import type { HNJob } from './types'
 // Is this job open to someone in the United States? Read from the header line only: the body is full of
 // "join us" and "our US customers", which say nothing about where you'd work.
 
-// "US" is case-sensitive, so the word "us" doesn't count
-const US_WORDS = /\b(?:US|USA)\b|\bU\.S\./
+// "US" is case-sensitive, so the word "us" doesn't count. "US$ 5,000" is money, not a place.
+const US_WORDS = /\b(?:US|USA)\b(?!\s?\$)|\bU\.S\.(?!\s?\$)/
 const US_WORDS_ANY_CASE = /\bunited states\b|\bnorth america\b|\bamericas\b/i
 
 // Cities that often appear without a state

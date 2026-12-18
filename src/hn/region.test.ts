@@ -36,6 +36,10 @@ describe('inUnitedStates', () => {
     ]) expect(inUnitedStates(job(header)), header).toBe(false)
   })
 
+  it('does not read US dollars as the US', () => {
+    expect(inUnitedStates(job('Stealth AI agents startup (Brazil) | Technical Co-Founder | REMOTE | Equity + R$ 30,000 (~US$ 5,280) prize'))).toBe(false)
+  })
+
   it('does not read the word "us" as the US', () => {
     expect(inUnitedStates(job('Join us | Engineer | Paris', false))).toBe(false)
   })

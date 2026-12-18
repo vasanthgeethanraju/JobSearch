@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_FILTERS, activeFilterCount, filterJobs, matchPattern, matchedPresets, snippetAround, sortJobs, splitByMatches } from './filters'
+import { DEFAULT_FILTERS, activeFilterCount, filterJobs, matchPattern, matchedPresets, matchesView, snippetAround, sortJobs, splitByMatches } from './filters'
 import type { Filters } from './filters'
 import type { HNJob } from './types'
 
@@ -102,4 +102,17 @@ describe('highlighting why a job matched', () => {
     expect(snippet).toBe('…Our stack is mostly Elixir with a little…')
     expect(snippetAround(text, matchPattern(DEFAULT_FILTERS, 'haskell'))).toBeNull()
   })
+})
+
+describe('status tabs', () => {
+  const statuses = [undefined, 'seen', 'applied', 'not-interested'] as const
+  const tab = (view: Parameters<typeof matchesView>[1]) => statuses.filter(s => matchesView(s, view))
+
+  it('New is only jobs you have not touched', () => expect(tab('New')).toEqual([undefined]))
+  it('each status has its own tab', () => {
+    expect(tab('Seen')).toEqual(['seen'])
+    expect(tab('Applied')).toEqual(['applied'])
+    expect(tab('Not interested')).toEqual(['not-interested'])
+  })
+  it('All shows everything', () => expect(tab('All')).toEqual(statuses))
 })
