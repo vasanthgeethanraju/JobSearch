@@ -1,5 +1,6 @@
 import type { HNJob } from './types'
 import { allText } from './duplicates'
+import { inUnitedStates } from './region'
 
 // Matched against the full post, since many headers don't name the role
 export const ROLE_PRESETS = {
@@ -14,6 +15,7 @@ export const ROLE_PRESETS = {
 
 export type RolePreset = keyof typeof ROLE_PRESETS
 export type WorkType = 'Any' | 'Remote' | 'Hybrid' | 'Onsite'
+export type Location = 'Any' | 'United States'
 export type StatusView = 'New' | 'Applied' | 'All'
 export type JobStatus = 'seen' | 'applied'
 export type SortOrder = 'Newest' | 'Oldest' | 'Company A–Z'
@@ -23,6 +25,7 @@ export interface Filters {
   presets: RolePreset[]
   keywords: string // comma-separated, e.g. "typescript, design systems"
   workType: WorkType
+  location: Location
   view: StatusView
   sort: SortOrder
 }
@@ -33,6 +36,7 @@ export const DEFAULT_FILTERS: Filters = {
   presets: [],
   keywords: '',
   workType: 'Any',
+  location: 'Any',
   view: 'New',
   sort: 'Newest',
 }
@@ -42,7 +46,8 @@ export function activeFilterCount(filters: Filters): number {
   return (filters.emailOnly ? 1 : 0) +
     filters.presets.length +
     (filters.keywords.trim() ? 1 : 0) +
-    (filters.workType !== 'Any' ? 1 : 0)
+    (filters.workType !== 'Any' ? 1 : 0) +
+    (filters.location !== 'Any' ? 1 : 0)
 }
 
 export function matchedPresets(job: HNJob, presets: RolePreset[]): RolePreset[] {
@@ -80,6 +85,7 @@ export function filterJobs(jobs: HNJob[], filters: Filters, search: string): HNJ
   return jobs.filter(job =>
     (!filters.emailOnly || job.emails.length > 0) &&
     matchesWorkType(job, filters.workType) &&
+    (filters.location !== 'United States' || inUnitedStates(job)) &&
     matchesRole(job, filters) &&
     (!query || allText(job).toLowerCase().includes(query))
   )

@@ -3,8 +3,8 @@ import { DEFAULT_FILTERS } from '../hn/filters'
 import { fromQuery, toQuery } from './urlState'
 
 // Everything but the New / Applied tab, which links don't carry
-const { emailOnly, presets, keywords, workType, sort } = DEFAULT_FILTERS
-const defaults = { emailOnly, presets, keywords, workType, sort }
+const { emailOnly, presets, keywords, workType, location, sort } = DEFAULT_FILTERS
+const defaults = { emailOnly, presets, keywords, workType, location, sort }
 
 describe('filters in the URL', () => {
   it('a plain visit keeps a plain URL', () => {
@@ -15,12 +15,12 @@ describe('filters in the URL', () => {
 
   it('round-trips every filter', () => {
     const state = {
-      filters: { emailOnly: true, presets: ['Frontend', 'Backend'] as const, keywords: 'typescript, design systems', workType: 'Remote', sort: 'Company A–Z' },
+      filters: { emailOnly: true, presets: ['Frontend', 'Backend'] as const, keywords: 'typescript, design systems', workType: 'Remote', location: 'United States', sort: 'Company A–Z' },
       search: 'react native',
       threadId: 46108941,
     } as const
     const query = toQuery({ ...state, filters: { ...state.filters, presets: [...state.filters.presets] } })
-    expect(query).toBe('?q=react+native&email=1&role=frontend,backend&kw=typescript,+design+systems&work=remote&sort=company&thread=46108941')
+    expect(query).toBe('?q=react+native&email=1&role=frontend,backend&kw=typescript,+design+systems&work=remote&loc=us&sort=company&thread=46108941')
     expect(fromQuery(query)).toEqual({ ...state, filters: { ...state.filters, presets: ['Frontend', 'Backend'] } })
   })
 
@@ -35,9 +35,10 @@ describe('filters in the URL', () => {
   })
 
   it('ignores values it does not know', () => {
-    const state = fromQuery('?role=frontend,<script>&work=mars&sort=random&thread=12abc')
+    const state = fromQuery('?role=frontend,<script>&work=mars&loc=narnia&sort=random&thread=12abc')
     expect(state?.filters.presets).toEqual(['Frontend'])
     expect(state?.filters.workType).toBe('Any')
+    expect(state?.filters.location).toBe('Any')
     expect(state?.filters.sort).toBe('Newest')
     expect(state?.threadId).toBeNull()
   })

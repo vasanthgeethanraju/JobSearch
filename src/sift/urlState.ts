@@ -1,8 +1,8 @@
 // Filters, search and month live in the URL too, so a search can be shared as a link:
-//   /?q=react&email=1&role=frontend,backend&kw=typescript&work=remote&sort=oldest&thread=123
+//   /?q=react&email=1&role=frontend,backend&kw=typescript&work=remote&loc=us&sort=oldest&thread=123
 // The New / Applied tab isn't included: that depends on the viewer's own history.
 import { DEFAULT_FILTERS, ROLE_PRESETS } from '../hn/filters'
-import type { Filters, RolePreset, SortOrder, WorkType } from '../hn/filters'
+import type { Filters, Location, RolePreset, SortOrder, WorkType } from '../hn/filters'
 
 export interface UrlState {
   filters: Omit<Filters, 'view'>
@@ -12,6 +12,7 @@ export interface UrlState {
 
 const SORTS: Record<string, SortOrder> = { oldest: 'Oldest', company: 'Company A–Z' }
 const WORK_TYPES: Record<string, WorkType> = { remote: 'Remote', hybrid: 'Hybrid', onsite: 'Onsite' }
+const LOCATIONS: Record<string, Location> = { us: 'United States' }
 const PRESETS = Object.keys(ROLE_PRESETS) as RolePreset[]
 
 // How a role looks in a link: "AI/ML" → "ai-ml", "Software Engineer" → "software-engineer"
@@ -28,6 +29,8 @@ export function toQuery({ filters, search, threadId }: UrlState): string {
   if (filters.keywords.trim()) params.set('kw', filters.keywords.trim())
   const work = keyOf(WORK_TYPES, filters.workType)
   if (work) params.set('work', work)
+  const loc = keyOf(LOCATIONS, filters.location)
+  if (loc) params.set('loc', loc)
   const sort = keyOf(SORTS, filters.sort)
   if (sort) params.set('sort', sort)
   if (threadId !== null) params.set('thread', String(threadId))
@@ -39,7 +42,7 @@ export function toQuery({ filters, search, threadId }: UrlState): string {
 // Unknown values are ignored rather than trusted.
 export function fromQuery(query: string): UrlState | null {
   const params = new URLSearchParams(query)
-  const known = ['q', 'email', 'role', 'kw', 'work', 'sort', 'thread']
+  const known = ['q', 'email', 'role', 'kw', 'work', 'loc', 'sort', 'thread']
   if (!known.some(key => params.has(key))) return null
 
   const roles = (params.get('role') ?? '').split(',').map(r => r.trim().toLowerCase())
@@ -50,6 +53,7 @@ export function fromQuery(query: string): UrlState | null {
       presets: PRESETS.filter(p => roles.includes(slug(p))),
       keywords: params.get('kw') ?? '',
       workType: WORK_TYPES[params.get('work') ?? ''] ?? DEFAULT_FILTERS.workType,
+      location: LOCATIONS[params.get('loc') ?? ''] ?? DEFAULT_FILTERS.location,
       sort: SORTS[params.get('sort') ?? ''] ?? DEFAULT_FILTERS.sort,
     },
     search: params.get('q') ?? '',

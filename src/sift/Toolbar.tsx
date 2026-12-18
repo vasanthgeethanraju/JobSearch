@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import { Search, SlidersHorizontal, X } from 'lucide-react'
 import { ROLE_PRESETS, activeFilterCount, parseKeywords } from '../hn/filters'
-import type { Filters, RolePreset, SortOrder, WorkType } from '../hn/filters'
+import type { Filters, Location, RolePreset, SortOrder, WorkType } from '../hn/filters'
 import { parseThreadId } from '../hn/hnApi'
 import type { HNThread } from '../hn/types'
 import { Kbd, Toggle, input, muted, primaryButton, secondaryButton, surface } from './ui'
@@ -10,6 +10,7 @@ import { monthLabel } from './format'
 
 const SORTS: SortOrder[] = ['Newest', 'Oldest', 'Company A–Z']
 const WORK_TYPES: WorkType[] = ['Any', 'Remote', 'Hybrid', 'Onsite']
+const LOCATIONS: Location[] = ['Any', 'United States']
 const PASTE = 'paste'
 
 interface Props {
@@ -175,6 +176,20 @@ function Toolbar(props: Props) {
               </div>
             </section>
 
+            <section className="flex flex-col gap-2">
+              <h3 className={`text-xs font-medium uppercase tracking-wide ${muted}`}>Location</h3>
+              <div className="flex flex-wrap gap-2">
+                {LOCATIONS.map(location => (
+                  <Toggle key={location} active={filters.location === location} onClick={() => onFilters({ location })}>
+                    {location}
+                  </Toggle>
+                ))}
+              </div>
+              {filters.location === 'United States' && (
+                <p className={`text-xs ${muted}`}>Includes remote jobs that don’t name a country.</p>
+              )}
+            </section>
+
             <div className="flex justify-between items-center pt-2 border-t border-zinc-200 dark:border-zinc-800">
               <button
                 onClick={onResetFilters}
@@ -203,6 +218,7 @@ export function ActiveFilters({ filters, onFilters, onClear }: { filters: Filter
       remove: () => onFilters({ keywords: keywords.filter(k => k !== keyword).join(', ') }),
     })),
     ...(filters.workType !== 'Any' ? [{ label: filters.workType, remove: () => onFilters({ workType: 'Any' }) }] : []),
+    ...(filters.location !== 'Any' ? [{ label: filters.location, remove: () => onFilters({ location: 'Any' }) }] : []),
   ]
   if (chips.length === 0) return null
 
