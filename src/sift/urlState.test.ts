@@ -24,6 +24,12 @@ describe('filters in the URL', () => {
     expect(fromQuery(query)).toEqual({ ...state, filters: { ...state.filters, presets: ['Frontend', 'Backend'] } })
   })
 
+  it('writes roles with spaces or slashes as readable link names', () => {
+    const query = toQuery({ filters: { ...defaults, presets: ['AI/ML', 'Software Engineer', 'Full-stack'] }, search: '', threadId: null })
+    expect(query).toBe('?role=ai-ml,software-engineer,full-stack')
+    expect(fromQuery(query)?.filters.presets).toEqual(['Full-stack', 'AI/ML', 'Software Engineer'])
+  })
+
   it('a link with some filters resets the rest to defaults', () => {
     expect(fromQuery('?work=remote')).toEqual({ filters: { ...defaults, workType: 'Remote' }, search: '', threadId: null })
   })

@@ -14,14 +14,17 @@ const SORTS: Record<string, SortOrder> = { oldest: 'Oldest', company: 'Company A
 const WORK_TYPES: Record<string, WorkType> = { remote: 'Remote', hybrid: 'Hybrid', onsite: 'Onsite' }
 const PRESETS = Object.keys(ROLE_PRESETS) as RolePreset[]
 
-const keyOf = <T extends string>(map: Record<string, T>, value: T) => Object.keys(map).find(key => map[key] === value)
+// How a role looks in a link: "AI/ML" → "ai-ml", "Software Engineer" → "software-engineer"
+const slug = (preset: RolePreset) => preset.toLowerCase().replace(/[^a-z0-9]+/g, '-')
+
+const keyOf =<T extends string>(map: Record<string, T>, value: T) => Object.keys(map).find(key => map[key] === value)
 
 // Only the parts that differ from "show everything", so a plain visit keeps a plain URL
 export function toQuery({ filters, search, threadId }: UrlState): string {
   const params = new URLSearchParams()
   if (search.trim()) params.set('q', search.trim())
   if (filters.emailOnly) params.set('email', '1')
-  if (filters.presets.length) params.set('role', filters.presets.map(p => p.toLowerCase()).join(','))
+  if (filters.presets.length) params.set('role', filters.presets.map(slug).join(','))
   if (filters.keywords.trim()) params.set('kw', filters.keywords.trim())
   const work = keyOf(WORK_TYPES, filters.workType)
   if (work) params.set('work', work)
@@ -44,7 +47,7 @@ export function fromQuery(query: string): UrlState | null {
   return {
     filters: {
       emailOnly: params.get('email') === '1',
-      presets: PRESETS.filter(p => roles.includes(p.toLowerCase())),
+      presets: PRESETS.filter(p => roles.includes(slug(p))),
       keywords: params.get('kw') ?? '',
       workType: WORK_TYPES[params.get('work') ?? ''] ?? DEFAULT_FILTERS.workType,
       sort: SORTS[params.get('sort') ?? ''] ?? DEFAULT_FILTERS.sort,

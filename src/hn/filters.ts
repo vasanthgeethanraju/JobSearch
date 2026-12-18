@@ -7,6 +7,9 @@ export const ROLE_PRESETS = {
   'Frontend': /(?<!frequency |\brf )front[- ]?end|\breact\b|\bvue\b|angular|svelte|next\.?js|\bui engineer|web developer/i,
   'Full-stack': /full[- ]?stack/i,
   'Backend': /back[- ]?end|node\.?js|golang|django|\brails\b|\bjava\b|kotlin/i,
+  // Not a bare "AI": most posts call the company "AI-powered", so that would match half the thread
+  'AI/ML': /machine[- ]learning|\bml\b|\bmlops\b|\bllms?\b|deep learning|computer vision|\bnlp\b|\bai (?:engineer|researcher|scientist)|applied scientist|research engineer/i,
+  'Software Engineer': /software (?:engineer|developer)|\bswe\b/i,
 }
 
 export type RolePreset = keyof typeof ROLE_PRESETS

@@ -22,6 +22,19 @@ describe('role presets', () => {
     expect(matchedPresets(job({ text: 'Senior Front-end Engineer (React)' }), ['Frontend'])).toEqual(['Frontend'])
     expect(matchedPresets(job({ text: 'Fullstack developer' }), ['Frontend', 'Full-stack'])).toEqual(['Full-stack'])
   })
+
+  it('matches AI/ML roles but not every "AI-powered" company', () => {
+    for (const text of ['Machine Learning Engineer', 'ML Engineer (PyTorch)', 'Senior AI Engineer', 'LLM infra, MLOps', 'Applied Scientist, NLP'])
+      expect(matchedPresets(job({ text }), ['AI/ML'])).toEqual(['AI/ML'])
+    for (const text of ['AI-powered accounting for SMBs | Backend Engineer', 'We use AI to help nurses', 'HTML and email templates'])
+      expect(matchedPresets(job({ text }), ['AI/ML'])).toEqual([])
+  })
+
+  it('matches software engineer / developer titles', () => {
+    for (const text of ['Senior Software Engineer', 'Software Developer, Platform', 'SWE II'])
+      expect(matchedPresets(job({ text }), ['Software Engineer'])).toEqual(['Software Engineer'])
+    expect(matchedPresets(job({ text: 'Founding Engineer' }), ['Software Engineer'])).toEqual([])
+  })
 })
 
 describe('filterJobs', () => {
