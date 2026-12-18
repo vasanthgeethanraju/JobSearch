@@ -85,3 +85,12 @@ export function previousVisit(): string | null {
     return null
   }
 }
+
+// Undo for "Mark all seen": back to New, except jobs you've changed since (say, marked Applied)
+export function undoMarkAllSeen(statuses: Record<number, StatusEntry>, ids: number[], at: string): Record<number, StatusEntry> {
+  const restored = { ...statuses }
+  for (const id of ids) {
+    if (restored[id]?.status === 'seen' && restored[id].at === at) delete restored[id]
+  }
+  return restored
+}

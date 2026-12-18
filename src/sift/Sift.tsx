@@ -6,7 +6,7 @@ import { DEFAULT_FILTERS, activeFilterCount, filterJobs, matchPattern, matchesVi
 import type { Filters, JobStatus, StatusView } from '../hn/filters'
 import { useStoredState } from '../hn/useStoredState'
 import type { HNJob, HNThread } from '../hn/types'
-import { STATUS_KEY, hasTrackerWork, initialStatuses, previousVisit, snapshotOf } from './statuses'
+import { STATUS_KEY, hasTrackerWork, initialStatuses, previousVisit, snapshotOf, undoMarkAllSeen } from './statuses'
 import type { StatusEntry } from './statuses'
 import Header from './Header'
 import Footer from './Footer'
@@ -53,7 +53,8 @@ function Sift() {
   const [selectedId, setSelectedId] = useState<number | null>(null) // highlighted card (click or j/k)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [copiedEmail, setCopiedEmail] = useState<string | null>(null)
-  const [hint, setHint] = useState<{ text: string; id: number } | null>(null) // short message at the bottom, e.g. for shortcuts
+  // Short message at the bottom, e.g. for shortcuts; some carry an action such as Undo
+  const [hint, setHint] = useState<{ text: string; id: number; action?: { label: string; run: () => void } } | null>(null)
   const [filters, setFilters] = useStoredState<Filters>('hnFilters', DEFAULT_FILTERS, fromUrl ? saved => ({ ...saved, ...fromUrl.filters }) : undefined)
   const [statuses, setStatuses] = useStoredState<Record<number, StatusEntry>>(STATUS_KEY, initialStatuses())
   const [prevVisit] = useState(previousVisit)
@@ -212,9 +213,15 @@ function Sift() {
     })
   }
 
+  // No "Are you sure?": a dialog on a button you use every visit gets clicked through. Undo fixes the real mistakes.
   function markAllSeen() {
     const now = new Date().toISOString()
-    setStatuses(prev => ({ ...prev, ...Object.fromEntries(shown.map(job => [job.id, { status: 'seen', at: now }])) }))
+    const ids = shown.map(job => job.id)
+    setStatuses(prev => ({ ...prev, ...Object.fromEntries(ids.map(id => [id, { status: 'seen', at: now }])) }))
+    showHint(`Marked ${ids.length} job${ids.length === 1 ? '' : 's'} seen`, {
+      label: 'Undo',
+      run: () => setStatuses(prev => undoMarkAllSeen(prev, ids, now)),
+    }, 10_000)
   }
 
   async function copyEmail(email: string) {
@@ -228,10 +235,10 @@ function Sift() {
   }
 
   const hintCount = useRef(0)
-  function showHint(text: string) {
+  function showHint(text: string, action?: { label: string; run: () => void }, ms = 2200) {
     const id = ++hintCount.current
-    setHint({ text, id })
-    setTimeout(() => setHint(current => (current?.id === id ? null : current)), 2200)
+    setHint({ text, id, action })
+    setTimeout(() => setHint(current => (current?.id === id ? null : current)), ms)
   }
 
   // Keyboard shortcuts (ignored while typing in a field)
@@ -419,8 +426,16 @@ function Sift() {
       </>}
 
       {hint && (
-        <div role="status" className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 max-w-[calc(100%-2rem)] rounded-full bg-zinc-900 dark:bg-zinc-100 px-4 py-2 text-sm text-white dark:text-zinc-900 shadow-lg">
+        <div role="status" className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 max-w-[calc(100%-2rem)] flex items-center gap-3 rounded-full bg-zinc-900 dark:bg-zinc-100 px-4 py-2 text-sm text-white dark:text-zinc-900 shadow-lg">
           {hint.text}
+          {hint.action && (
+            <button
+              onClick={() => { hint.action!.run(); setHint(null) }}
+              className="cursor-pointer font-semibold text-brand-accent underline underline-offset-2 hover:no-underline"
+            >
+              {hint.action.label}
+            </button>
+          )}
         </div>
       )}
 
