@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { BellRing, ClipboardList, Copy, Check, Download, ExternalLink, FlaskConical, Mail, Trash2 } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { BellRing, ClipboardList, Copy, Check, Download, ExternalLink, FlaskConical, Mail, MailCheck, Trash2, UserRoundCheck } from 'lucide-react'
 import { useStoredState } from '../hn/useStoredState'
-import { STATUS_KEY, initialStatuses } from './statuses'
+import { STATUS_KEY, initialStatuses, needsFollowUp } from './statuses'
 import type { JobSnapshot, Stage, StatusEntry } from './statuses'
 import Header from './Header'
 import Footer from './Footer'
@@ -18,8 +19,6 @@ const STAGES: { id: Stage; label: string; dot: string }[] = [
   { id: 'rejected', label: 'Rejected', dot: 'bg-rose-500' },
 ]
 
-const FOLLOW_UP_AFTER_DAYS = 7
-
 type Filter = 'all' | 'follow-up' | Stage
 
 interface Application {
@@ -27,10 +26,10 @@ interface Application {
   at: string
   stage: Stage
   notes: string
+  linkedinAt?: string
+  followedUpAt?: string
   job: JobSnapshot | undefined // missing for jobs applied to before details were saved, until their thread is opened
 }
-
-const needsFollowUp = (app: Application) => app.stage === 'applied' && (daysSince(app.at) ?? 0) >= FOLLOW_UP_AFTER_DAYS
 
 function followUpUrl(job: JobSnapshot): string {
   const subject = `Following up: ${job.role}${job.company ? ` at ${job.company}` : ''}`
@@ -38,9 +37,10 @@ function followUpUrl(job: JobSnapshot): string {
 }
 
 function downloadCsv(apps: Application[]) {
-  const header = ['Company', 'Role', 'Stage', 'Applied', 'Email', 'Location', 'Salary', 'Posting', 'Notes']
+  const header = ['Company', 'Role', 'Stage', 'Applied', 'LinkedIn', 'Followed up', 'Email', 'Location', 'Salary', 'Posting', 'Notes']
+  const day = (iso?: string) => iso ? iso.slice(0, 10) : ''
   const rows = apps.map(app => [
-    app.job?.company ?? '', app.job?.role ?? '', app.stage, app.at ? app.at.slice(0, 10) : '',
+    app.job?.company ?? '', app.job?.role ?? '', app.stage, day(app.at), day(app.linkedinAt), day(app.followedUpAt),
     app.job?.email ?? '', app.job?.location ?? '', app.job?.salary ?? '',
     app.job?.hnUrl ?? `https://news.ycombinator.com/item?id=${app.id}`, app.notes,
   ])
@@ -66,10 +66,32 @@ interface RowProps {
   app: Application
   onStage: (stage: Stage) => void
   onNotes: (notes: string) => void
+  onOutreach: (patch: Pick<StatusEntry, 'linkedinAt' | 'followedUpAt'>) => void
   onRemove: () => void
 }
 
-function ApplicationRow({ app, onStage, onNotes, onRemove }: RowProps) {
+// A checkbox that remembers when it was ticked, e.g. "Messaged on LinkedIn · Dec 12"
+function OutreachCheck({ icon, label, at, onChange }: { icon: ReactNode; label: string; at: string | undefined; onChange: (at: string | undefined) => void }) {
+  return (
+    <label className={`cursor-pointer inline-flex items-center gap-2 h-8 px-3 rounded-lg border text-sm transition-colors ${
+      at
+        ? 'bg-brand-soft border-brand-line text-brand-text'
+        : `border-zinc-200 dark:border-zinc-800 ${muted} hover:text-zinc-900 dark:hover:text-zinc-100 hover:border-zinc-400`
+    }`}>
+      <input
+        type="checkbox"
+        checked={!!at}
+        onChange={e => onChange(e.target.checked ? new Date().toISOString() : undefined)}
+        className="size-3.5 accent-brand cursor-pointer"
+      />
+      {icon}
+      {label}
+      {at && <span className="text-xs opacity-80">· {shortDate(at)}</span>}
+    </label>
+  )
+}
+
+function ApplicationRow({ app, onStage, onNotes, onOutreach, onRemove }: RowProps) {
   const [copied, setCopied] = useState(false)
   const { job } = app
   const days = daysSince(app.at)
@@ -127,6 +149,21 @@ function ApplicationRow({ app, onStage, onNotes, onRemove }: RowProps) {
         placeholder="Notes — who replied, next steps, interview dates…"
         className={`${input} h-auto py-2 resize-y`}
       />
+
+      <div className="flex flex-wrap items-center gap-2">
+        <OutreachCheck
+          icon={<UserRoundCheck size={14} />}
+          label="Messaged on LinkedIn"
+          at={app.linkedinAt}
+          onChange={linkedinAt => onOutreach({ linkedinAt })}
+        />
+        <OutreachCheck
+          icon={<MailCheck size={14} />}
+          label="Follow-up sent"
+          at={app.followedUpAt}
+          onChange={followedUpAt => onOutreach({ followedUpAt })}
+        />
+      </div>
 
       <div className="flex flex-wrap items-center gap-2">
         {job?.email && (
@@ -187,7 +224,10 @@ function Tracker() {
 
   const apps: Application[] = Object.entries(statuses)
     .filter(([, entry]) => entry.status === 'applied')
-    .map(([id, entry]) => ({ id: Number(id), at: entry.at, stage: entry.stage ?? 'applied', notes: entry.notes ?? '', job: entry.job }))
+    .map(([id, entry]) => ({
+      id: Number(id), at: entry.at, stage: entry.stage ?? 'applied', notes: entry.notes ?? '',
+      linkedinAt: entry.linkedinAt, followedUpAt: entry.followedUpAt, job: entry.job,
+    }))
     .sort((a, b) => b.at.localeCompare(a.at))
 
   const count = (f: Filter) => apps.filter(app => f === 'all' || (f === 'follow-up' ? needsFollowUp(app) : app.stage === f)).length
@@ -200,7 +240,7 @@ function Tracker() {
   }
 
   function remove(app: Application) {
-    if (!window.confirm(`Remove ${app.job?.company ?? 'this application'} from your tracker? Its notes will be deleted.`)) return
+    if (!window.confirm(`Remove ${app.job?.company ?? 'this application'} from your tracker? Its notes and outreach will be deleted.`)) return
     setStatuses(prev => {
       const next = { ...prev }
       delete next[app.id]
@@ -262,7 +302,8 @@ function Tracker() {
 
             <div className="flex flex-wrap gap-2">
               <Toggle active={filter === 'all'} onClick={() => setFilter('all')}>All · {apps.length}</Toggle>
-              {count('follow-up') > 0 && (
+              {/* Hidden when nothing needs it, but kept while selected so ticking "Follow-up sent" doesn't strand you */}
+              {(count('follow-up') > 0 || filter === 'follow-up') && (
                 <Toggle active={filter === 'follow-up'} onClick={() => setFilter('follow-up')}>Follow up · {count('follow-up')}</Toggle>
               )}
               {STAGES.map(s => (
@@ -279,10 +320,15 @@ function Tracker() {
                   app={app}
                   onStage={stage => update(app.id, { stage })}
                   onNotes={notes => update(app.id, { notes })}
+                  onOutreach={patch => update(app.id, patch)}
                   onRemove={() => remove(app)}
                 />
               ))}
-              {shown.length === 0 && <p className={`text-sm ${muted}`}>Nothing in this stage.</p>}
+              {shown.length === 0 && (
+                <p className={`text-sm ${muted}`}>
+                  {filter === 'follow-up' ? 'All caught up: every quiet application has a follow-up.' : 'Nothing in this stage.'}
+                </p>
+              )}
             </div>
           </>
         )}

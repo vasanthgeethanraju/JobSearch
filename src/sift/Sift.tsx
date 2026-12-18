@@ -6,7 +6,7 @@ import { DEFAULT_FILTERS, activeFilterCount, filterJobs, matchPattern, matchesVi
 import type { Filters, JobStatus, StatusView } from '../hn/filters'
 import { useStoredState } from '../hn/useStoredState'
 import type { HNJob, HNThread } from '../hn/types'
-import { STATUS_KEY, initialStatuses, previousVisit, snapshotOf } from './statuses'
+import { STATUS_KEY, hasTrackerWork, initialStatuses, previousVisit, snapshotOf } from './statuses'
 import type { StatusEntry } from './statuses'
 import Header from './Header'
 import Footer from './Footer'
@@ -194,9 +194,9 @@ function Sift() {
     const entry = statuses[job.id]
     const current = entry?.status
     const next = current === status ? undefined : status
-    // Leaving Applied drops the job from the Tracker, so don't throw away its stage or notes without asking
-    const trackerWork = current === 'applied' && next !== 'applied' && ((entry.stage ?? 'applied') !== 'applied' || !!entry.notes?.trim())
-    if (trackerWork && !window.confirm(`Remove ${job.company ?? 'this job'} from your Tracker? Its stage and notes will be deleted.`)) return
+    // Leaving Applied drops the job from the Tracker, so don't throw away its stage, notes or outreach without asking
+    if (next !== 'applied' && hasTrackerWork(entry) &&
+      !window.confirm(`Remove ${job.company ?? 'this job'} from your Tracker? Its stage, notes and outreach will be deleted.`)) return
     if (job.id === selected?.id && !matchesView(next, filters.view)) {
       const neighbour = shown[selectedIndex + 1] ?? shown[selectedIndex - 1]
       setSelectedId(neighbour?.id ?? null)

@@ -25,6 +25,24 @@ export interface StatusEntry {
   job?: JobSnapshot
   stage?: Stage
   notes?: string
+  // Outreach after applying: when you did it (ISO), missing if you haven't
+  linkedinAt?: string
+  followedUpAt?: string
+}
+
+export const FOLLOW_UP_AFTER_DAYS = 7
+const DAY = 86_400_000
+
+// No reply a week after applying, and you haven't followed up yet
+export function needsFollowUp(entry: Pick<StatusEntry, 'at' | 'stage' | 'followedUpAt'>, now = Date.now()): boolean {
+  if ((entry.stage ?? 'applied') !== 'applied' || entry.followedUpAt || !entry.at) return false
+  return now - Date.parse(entry.at) >= FOLLOW_UP_AFTER_DAYS * DAY
+}
+
+// Anything the tracker would lose if this job stopped being Applied
+export function hasTrackerWork(entry: StatusEntry | undefined): boolean {
+  return entry?.status === 'applied' &&
+    ((entry.stage ?? 'applied') !== 'applied' || !!entry.notes?.trim() || !!entry.linkedinAt || !!entry.followedUpAt)
 }
 
 export function snapshotOf(job: HNJob, month: string): JobSnapshot {
